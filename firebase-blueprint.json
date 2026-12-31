@@ -1,0 +1,212 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile & Cloud Preferences",
+      "description": "Authenticated TNCF member profile, reading preferences, active custom theme, and saved bookmarks/favorites synced across devices.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning user."
+        },
+        "username": {
+          "type": "string",
+          "description": "Member display name shown across TNCF."
+        },
+        "email": {
+          "type": "string",
+          "description": "Verified Google account email (owner-only PII)."
+        },
+        "themeMode": {
+          "type": "string",
+          "enum": ["LIGHT", "DARK", "SYSTEM"],
+          "description": "Selected light/dark/system theme mode."
+        },
+        "largeReadingText": {
+          "type": "boolean",
+          "description": "Whether enlarged Bible and song typography is enabled."
+        },
+        "songScriptMode": {
+          "type": "string",
+          "enum": ["MALAYALAM", "MANGLISH", "BOTH"],
+          "description": "Preferred worship song script mode."
+        },
+        "lastBibleBookId": {
+          "type": "string",
+          "description": "Identifier of the last opened Bible book."
+        },
+        "lastBibleChapter": {
+          "type": "integer",
+          "description": "Chapter number of the last opened Bible book."
+        },
+        "bookmarkedBibleChapters": {
+          "type": "array",
+          "description": "Bounded list of bookmarked Bible chapter keys (<= 100)."
+        },
+        "favoriteSongIds": {
+          "type": "array",
+          "description": "Bounded list of saved worship song IDs (<= 500)."
+        },
+        "customTheme": {
+          "type": "object",
+          "description": "Optional active custom theme palette map created with its.ai."
+        },
+        "hasCompletedSetup": {
+          "type": "boolean",
+          "description": "Whether the member has completed the TNCF setup wizard."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on creation via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated on writes via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "username",
+        "themeMode",
+        "largeReadingText",
+        "songScriptMode",
+        "lastBibleBookId",
+        "lastBibleChapter",
+        "hasCompletedSetup",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PrayerRequest": {
+      "title": "Personal Prayer Request",
+      "description": "User-authored prayer request synced securely across devices.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning user."
+        },
+        "authorName": {
+          "type": "string",
+          "description": "Display name shown on the prayer request."
+        },
+        "message": {
+          "type": "string",
+          "description": "Prayer request body text."
+        },
+        "dateLabel": {
+          "type": "string",
+          "description": "Human-readable creation date label."
+        },
+        "answered": {
+          "type": "boolean",
+          "description": "Whether the prayer request has been marked answered."
+        },
+        "prayingCount": {
+          "type": "integer",
+          "description": "Count of times prayer support was tapped."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on creation via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated on writes via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "authorName",
+        "message",
+        "dateLabel",
+        "answered",
+        "prayingCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SharedPhoto": {
+      "title": "Shared Fellowship Photo",
+      "description": "Family-friendly church photo uploaded by a signed-in member and visible in real time to all signed-in TNCF app users.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the uploader."
+        },
+        "uploaderName": {
+          "type": "string",
+          "description": "Display name shown alongside the shared photo (no email PII)."
+        },
+        "title": {
+          "type": "string",
+          "description": "Short title for the fellowship photo."
+        },
+        "caption": {
+          "type": "string",
+          "description": "Optional brief description of the moment."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["WORSHIP", "VBS", "OUTREACH", "FELLOWSHIP"],
+          "description": "Photo gallery category matching PhotoCategory enum names."
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["PUBLIC"],
+          "description": "Visibility scope enabling rule-enforced shared listing across all signed-in members."
+        },
+        "mimeType": {
+          "type": "string",
+          "enum": ["image/jpeg"],
+          "description": "MIME type of the compressed uploaded image."
+        },
+        "imageBase64": {
+          "type": "string",
+          "description": "Compressed JPEG image encoded as base64 (NO_WRAP, <= 500,000 chars)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on creation via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated on edits via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "uploaderName",
+        "title",
+        "caption",
+        "category",
+        "visibility",
+        "mimeType",
+        "imageBase64",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only TNCF member profile, preferences, bookmarks, favorites, and custom theme."
+    },
+    "/users/{userId}/prayerRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/PrayerRequest" },
+      "description": "Owner-only personal prayer requests subcollection synced across devices."
+    },
+    "/sharedPhotos/{photoId}": {
+      "schema": { "$ref": "#/entities/SharedPhoto" },
+      "description": "Community fellowship photos shared across all signed-in TNCF users; owner-only edit/delete."
+    }
+  }
+}

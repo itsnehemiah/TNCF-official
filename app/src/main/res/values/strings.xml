@@ -1,0 +1,25 @@
+<resources>
+    <string name="app_name">TNCF</string>
+    <string name="fellowship_full_name">The Nottingham Christian Fellowship</string>
+    <string name="fellowship_motto">We preach Christ the Crucified</string>
+    <string name="fellowship_motto_ref">1 Corinthians 1:23</string>
+    <string name="loading_status">Preparing fellowship resources…</string>
+    <string name="enter_fellowship">Enter Fellowship</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_bible">Bible</string>
+    <string name="nav_challenge">Challenge</string>
+    <string name="nav_songs">Songs</string>
+    <string name="nav_videos">Videos</string>
+    <string name="nav_website">Website</string>
+    <string name="nav_photos">Photos</string>
+    <string name="nav_its_ai">its.ai</string>
+    <string name="nav_themes">Themes</string>
+    <string name="nav_about">About</string>
+    <string name="photos_screen_title">Fellowship Photos</string>
+    <string name="photos_screen_subtitle">Moments of worship, VBS, outreach &amp; family life at TNCF</string>
+    <string name="photos_open_gallery">View Gallery</string>
+    <string name="its_ai_name">its.ai</string>
+    <string name="its_ai_powered_by">Powered by Claude and Gemini</string>
+    <string name="themes_powered_by">Powered by its.ai</string>
+    <string name="its_ai_preview_notice">Live AI is currently unavailable.</string>
+</resources>

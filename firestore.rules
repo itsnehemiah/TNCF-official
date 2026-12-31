@@ -1,0 +1,210 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidCustomTheme(theme) {
+      return theme is map &&
+             theme.keys().hasAll([
+               'id', 'name', 'description', 'primaryHex', 'secondaryHex',
+               'tertiaryHex', 'lightBackgroundHex', 'lightSurfaceVariantHex',
+               'darkBackgroundHex', 'darkSurfaceHex', 'prefersDark'
+             ]) &&
+             theme.keys().hasOnly([
+               'id', 'name', 'description', 'primaryHex', 'secondaryHex',
+               'tertiaryHex', 'lightBackgroundHex', 'lightSurfaceVariantHex',
+               'darkBackgroundHex', 'darkSurfaceHex', 'prefersDark'
+             ]) &&
+             theme.id is string && theme.id.size() >= 1 && theme.id.size() <= 80 &&
+             theme.name is string && theme.name.size() >= 1 && theme.name.size() <= 60 &&
+             theme.description is string && theme.description.size() <= 240 &&
+             theme.primaryHex is int &&
+             theme.secondaryHex is int &&
+             theme.tertiaryHex is int &&
+             theme.lightBackgroundHex is int &&
+             theme.lightSurfaceVariantHex is int &&
+             theme.darkBackgroundHex is int &&
+             theme.darkSurfaceHex is int &&
+             theme.prefersDark is bool;
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.username is string && data.username.size() <= 60 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
+             data.themeMode in ['LIGHT', 'DARK', 'SYSTEM'] &&
+             data.largeReadingText is bool &&
+             data.songScriptMode in ['MALAYALAM', 'MANGLISH', 'BOTH'] &&
+             data.lastBibleBookId is string && data.lastBibleBookId.size() >= 1 && data.lastBibleBookId.size() <= 24 &&
+             data.lastBibleChapter is int && data.lastBibleChapter >= 1 && data.lastBibleChapter <= 150 &&
+             (!('bookmarkedBibleChapters' in data) || (
+               data.bookmarkedBibleChapters is list &&
+               data.bookmarkedBibleChapters.size() <= 100 &&
+               (data.bookmarkedBibleChapters.size() == 0 || data.bookmarkedBibleChapters[0] is string)
+             )) &&
+             (!('favoriteSongIds' in data) || (
+               data.favoriteSongIds is list &&
+               data.favoriteSongIds.size() <= 500 &&
+               (data.favoriteSongIds.size() == 0 || data.favoriteSongIds[0] is int)
+             )) &&
+             (!('customTheme' in data) || data.customTheme == null || isValidCustomTheme(data.customTheme)) &&
+             data.hasCompletedSetup is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPrayerRequest(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 1000 &&
+             data.dateLabel is string && data.dateLabel.size() >= 1 && data.dateLabel.size() <= 40 &&
+             data.answered is bool &&
+             data.prayingCount is int && data.prayingCount >= 0 && data.prayingCount <= 1000000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSharedPhoto(data) {
+      return data.userId is string &&
+             data.uploaderName is string && data.uploaderName.size() >= 1 && data.uploaderName.size() <= 60 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+             data.caption is string && data.caption.size() <= 240 &&
+             data.category in ['WORSHIP', 'VBS', 'OUTREACH', 'FELLOWSHIP'] &&
+             data.visibility == 'PUBLIC' &&
+             data.mimeType == 'image/jpeg' &&
+             data.imageBase64 is string && data.imageBase64.size() >= 100 && data.imageBase64.size() <= 500000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    match /users/{userId} {
+      // Strictly owner-only: document stores private email PII and personal preferences
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'username', 'themeMode', 'largeReadingText',
+                         'songScriptMode', 'lastBibleBookId', 'lastBibleChapter',
+                         'hasCompletedSetup', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'username', 'email', 'themeMode', 'largeReadingText',
+                         'songScriptMode', 'lastBibleBookId', 'lastBibleChapter',
+                         'bookmarkedBibleChapters', 'favoriteSongIds', 'customTheme',
+                         'hasCompletedSetup', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'username', 'email', 'themeMode', 'largeReadingText',
+                         'songScriptMode', 'lastBibleBookId', 'lastBibleChapter',
+                         'bookmarkedBibleChapters', 'favoriteSongIds', 'customTheme',
+                         'hasCompletedSetup', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /prayerRequests/{requestId} {
+        allow get: if isOwner(userId) && isValidId(requestId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(requestId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'authorName', 'message', 'dateLabel',
+                           'answered', 'prayingCount', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'authorName', 'message', 'dateLabel',
+                           'answered', 'prayingCount', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidPrayerRequest(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(requestId) &&
+                         isValidPrayerRequest(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['answered', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['prayingCount', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['authorName', 'message', 'updatedAt'])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(requestId);
+      }
+    }
+
+    match /sharedPhotos/{photoId} {
+      // Community fellowship photos: visible to all signed-in users via visibility == 'PUBLIC'
+      allow get: if isSignedIn() && isValidId(photoId) && existing().visibility == 'PUBLIC';
+      allow list: if isSignedIn() && resource.data.visibility == 'PUBLIC';
+
+      allow create: if isSignedIn() &&
+                       isValidId(photoId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'uploaderName', 'title', 'caption', 'category',
+                         'visibility', 'mimeType', 'imageBase64', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'uploaderName', 'title', 'caption', 'category',
+                         'visibility', 'mimeType', 'imageBase64', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().userId == request.auth.uid &&
+                       isValidSharedPhoto(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(photoId) &&
+                       isValidSharedPhoto(incoming()) &&
+                       existing().userId == request.auth.uid &&
+                       incoming().userId == existing().userId &&
+                       incoming().visibility == existing().visibility &&
+                       incoming().mimeType == existing().mimeType &&
+                       incoming().imageBase64 == existing().imageBase64 &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'uploaderName', 'title', 'caption', 'category', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() &&
+                       isValidId(photoId) &&
+                       existing().userId == request.auth.uid;
+    }
+  }
+}

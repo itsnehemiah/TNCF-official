@@ -1,0 +1,6 @@
+{
+  "name": "TNCF",
+  "description": "The Nottingham Christian Fellowship — We preach Christ the Crucified. Service times, sermons, events, prayer, and fellowship life in Nottingham.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
