@@ -30,7 +30,6 @@ import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.MenuBook
@@ -95,7 +94,6 @@ import com.example.ui.theme.PlayfairDisplayFamily
 @Composable
 fun AboutScreen(
     uiState: TncfUiState,
-    onOpenWebsite: () -> Unit,
     onOpenPhotos: () -> Unit,
     onThemeModeChange: (ThemeMode) -> Unit,
     onLargeReadingTextChange: (Boolean) -> Unit,
@@ -168,7 +166,6 @@ fun AboutScreen(
                             verticalArrangement = Arrangement.spacedBy(18.dp)
                         ) {
                             IdentityCrestCard(
-                                onOpenWebsite = onOpenWebsite,
                                 onShareQr = { showShareQrDialog = true }
                             )
                             OptionalFeaturesCard(
@@ -226,7 +223,6 @@ fun AboutScreen(
             } else {
                 item {
                     IdentityCrestCard(
-                        onOpenWebsite = onOpenWebsite,
                         onShareQr = { showShareQrDialog = true }
                     )
                 }
@@ -424,7 +420,6 @@ fun AboutScreen(
 
 @Composable
 private fun IdentityCrestCard(
-    onOpenWebsite: () -> Unit,
     onShareQr: () -> Unit
 ) {
     Card(
@@ -481,22 +476,6 @@ private fun IdentityCrestCard(
                 textAlign = TextAlign.Center
             )
             Spacer(modifier = Modifier.height(14.dp))
-            OutlinedButton(
-                onClick = onOpenWebsite,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .minimumInteractiveComponentSize()
-                    .testTag("about_website_button")
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Language,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(TncfContent.OFFICIAL_DOMAIN)
-            }
-            Spacer(modifier = Modifier.height(10.dp))
             Button(
                 onClick = onShareQr,
                 modifier = Modifier
@@ -685,7 +664,7 @@ private fun VisitUsCard(context: Context) {
                 OutlinedButton(
                     onClick = {
                         requestParentalGate("the share menu") {
-                            val inviteText = "Join us this Sunday (Worship 10:00 AM) at ${TncfContent.FULL_NAME} (${TncfContent.SHORT_NAME}) — ${TncfContent.VENUE_NAME}, ${TncfContent.CITY_ADDRESS}.\n${TncfContent.OFFICIAL_WEBSITE}\n\"${TncfContent.MOTTO}\" (${TncfContent.MOTTO_REFERENCE})"
+                            val inviteText = "Join us this Sunday (Worship 10:00 AM) at ${TncfContent.FULL_NAME} (${TncfContent.SHORT_NAME}) — ${TncfContent.VENUE_NAME}, ${TncfContent.CITY_ADDRESS}.\n\"${TncfContent.MOTTO}\" (${TncfContent.MOTTO_REFERENCE})"
                             val intent = Intent(Intent.ACTION_SEND).apply {
                                 type = "text/plain"
                                 putExtra(Intent.EXTRA_TEXT, inviteText)

@@ -977,7 +977,6 @@ private fun TncfMainNavigation(
                     composable(TncfRoutes.ABOUT) {
                         AboutScreen(
                             uiState = uiState,
-                            onOpenWebsite = { navController.navigate(TncfRoutes.WEBSITE) },
                             onOpenPhotos = { navController.navigate(TncfRoutes.photosRoute(null)) },
                             onThemeModeChange = viewModel::setThemeMode,
                             onLargeReadingTextChange = viewModel::setLargeReadingText,
