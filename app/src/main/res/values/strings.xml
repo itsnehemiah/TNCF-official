@@ -22,4 +22,8 @@
     <string name="its_ai_powered_by">Powered by Claude and Gemini</string>
     <string name="themes_powered_by">Powered by its.ai</string>
     <string name="its_ai_preview_notice">Live AI is currently unavailable.</string>
+    <string name="website_shutdown_notice_badge">ANNOUNCEMENT</string>
+    <string name="website_shutdown_notice_title">Church Website Update</string>
+    <string name="website_shutdown_notice_message">Our church website has shut down. There is no public statement explaining why. Thank you for your support.</string>
+    <string name="website_shutdown_notice_dismiss">Understood</string>
 </resources>

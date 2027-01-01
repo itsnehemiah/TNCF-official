@@ -110,6 +110,7 @@ class TncfPreferencesRepository(private val context: Context) {
         val USERNAME = stringPreferencesKey("user_display_name")
         val HAS_SEEN_USERNAME_PROMPT = booleanPreferencesKey("has_seen_username_prompt")
         val HAS_COMPLETED_ANDROID_SETUP = booleanPreferencesKey("has_completed_android_setup_v1")
+        val HAS_SEEN_WEBSITE_SHUTDOWN_NOTICE = booleanPreferencesKey("has_seen_website_shutdown_notice_v1")
         val LARGE_READING_TEXT = booleanPreferencesKey("large_reading_text")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val LAST_BIBLE_BOOK_ID = stringPreferencesKey("last_bible_book_id")
@@ -159,6 +160,9 @@ class TncfPreferencesRepository(private val context: Context) {
 
     fun hasCompletedAndroidSetupSync(): Boolean =
         syncBiblePrefs.getBoolean("has_completed_android_setup_v1", false)
+
+    fun hasSeenWebsiteShutdownNoticeSync(): Boolean =
+        syncBiblePrefs.getBoolean("has_seen_website_shutdown_notice_v1", false)
 
     val preferencesFlow: Flow<TncfUserPreferences> = context.tncfDataStore.data.map { prefs ->
         val modeName = prefs[Keys.THEME_MODE] ?: ThemeMode.LIGHT.name
@@ -254,6 +258,15 @@ class TncfPreferencesRepository(private val context: Context) {
             if (clean.isNotEmpty()) prefs[Keys.USERNAME] = clean
             prefs[Keys.HAS_SEEN_USERNAME_PROMPT] = true
             prefs[Keys.HAS_COMPLETED_ANDROID_SETUP] = true
+        }
+    }
+
+    suspend fun markWebsiteShutdownNoticeSeen() {
+        syncBiblePrefs.edit()
+            .putBoolean("has_seen_website_shutdown_notice_v1", true)
+            .apply()
+        context.tncfDataStore.edit { prefs ->
+            prefs[Keys.HAS_SEEN_WEBSITE_SHUTDOWN_NOTICE] = true
         }
     }
 

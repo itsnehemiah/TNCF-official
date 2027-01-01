@@ -135,6 +135,7 @@ import com.example.ui.components.LoadingScreen
 import com.example.ui.components.ParentalGateHost
 import com.example.ui.components.SkyAtmosphereBackground
 import com.example.ui.components.StartupVideoSplashScreen
+import com.example.ui.components.WebsiteShutdownNoticeDialog
 import com.example.ui.components.VideoPlayerSheet
 import com.example.ui.screens.AboutScreen
 import com.example.ui.screens.BibleChallengeScreen
@@ -449,6 +450,12 @@ fun TncfAppShell(
         VideoPlayerSheet(
             video = activeVideo,
             onDismiss = viewModel::closeVideoPlayer
+        )
+    }
+
+    if (!uiState.isLoadingSplash && !uiState.needsUsernameSetup && uiState.showWebsiteShutdownNotice) {
+        WebsiteShutdownNoticeDialog(
+            onDismiss = viewModel::dismissWebsiteShutdownNotice
         )
     }
 }

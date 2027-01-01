@@ -117,6 +117,7 @@ data class SongsUiState(
 data class TncfUiState(
     val isLoadingSplash: Boolean = true,
     val needsUsernameSetup: Boolean = false,
+    val showWebsiteShutdownNotice: Boolean = false,
     val splashProgress: Float = 0f,
     val activeScriptureIndex: Int = 0,
     val videosState: VideosUiState = VideosUiState.Loading,
@@ -149,6 +150,7 @@ class TncfViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _isLoadingSplash = MutableStateFlow(true)
     private val _needsUsernameSetup = MutableStateFlow(!preferencesRepository.hasCompletedAndroidSetupSync())
+    private val _showWebsiteShutdownNotice = MutableStateFlow(!preferencesRepository.hasSeenWebsiteShutdownNoticeSync())
     private val _splashProgress = MutableStateFlow(0f)
     private val _activeScriptureIndex = MutableStateFlow(0)
 
@@ -333,12 +335,14 @@ class TncfViewModel(application: Application) : AndroidViewModel(application) {
     private val splashAndScriptureFlow = combine(
         _isLoadingSplash,
         _needsUsernameSetup,
+        _showWebsiteShutdownNotice,
         _splashProgress,
         _activeScriptureIndex
-    ) { isLoading, needsUsername, progress, scriptureIdx ->
+    ) { isLoading, needsUsername, showWebsiteNotice, progress, scriptureIdx ->
         StartupSnapshot(
             isLoadingSplash = isLoading,
             needsUsernameSetup = needsUsername,
+            showWebsiteShutdownNotice = showWebsiteNotice,
             splashProgress = progress,
             activeScriptureIndex = scriptureIdx
         )
@@ -370,6 +374,7 @@ class TncfViewModel(application: Application) : AndroidViewModel(application) {
         TncfUiState(
             isLoadingSplash = startup.isLoadingSplash,
             needsUsernameSetup = startup.needsUsernameSetup,
+            showWebsiteShutdownNotice = startup.showWebsiteShutdownNotice,
             splashProgress = startup.splashProgress,
             activeScriptureIndex = startup.activeScriptureIndex,
             videosState = videoSnapshot.videosState,
@@ -387,6 +392,7 @@ class TncfViewModel(application: Application) : AndroidViewModel(application) {
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = TncfUiState(
             needsUsernameSetup = !preferencesRepository.hasCompletedAndroidSetupSync(),
+            showWebsiteShutdownNotice = !preferencesRepository.hasSeenWebsiteShutdownNoticeSync(),
             preferences = TncfUserPreferences(
                 username = preferencesRepository.getSavedUsernameSync(),
                 hasSeenUsernamePrompt = preferencesRepository.hasCompletedUsernamePromptSync()
@@ -432,6 +438,13 @@ class TncfViewModel(application: Application) : AndroidViewModel(application) {
 
     fun replayAndroidSetup() {
         _needsUsernameSetup.value = true
+    }
+
+    fun dismissWebsiteShutdownNotice() {
+        _showWebsiteShutdownNotice.value = false
+        viewModelScope.launch {
+            preferencesRepository.markWebsiteShutdownNoticeSeen()
+        }
     }
 
     fun updateUsername(name: String) {
@@ -1092,6 +1105,7 @@ class TncfViewModel(application: Application) : AndroidViewModel(application) {
     private data class StartupSnapshot(
         val isLoadingSplash: Boolean,
         val needsUsernameSetup: Boolean,
+        val showWebsiteShutdownNotice: Boolean,
         val splashProgress: Float,
         val activeScriptureIndex: Int
     )
