@@ -97,7 +97,9 @@ data class TncfUserPreferences(
     val devStartupIntroStyle: StartupIntroStyle = StartupIntroStyle.CLASSIC_RED,
     val devStartupSoundEnabled: Boolean = true,
     val themeConfig: AdvancedThemeConfig = AdvancedThemeConfig(),
-    val savedCustomPalettes: List<CustomThemePalette> = emptyList()
+    val savedCustomPalettes: List<CustomThemePalette> = emptyList(),
+    val devModLoader: ModLoaderProfile = ModLoaderProfile.FABRIC,
+    val devModOverrides: Set<String> = emptySet()
 )
 
 class TncfPreferencesRepository(private val context: Context) {
@@ -142,6 +144,8 @@ class TncfPreferencesRepository(private val context: Context) {
         val DEV_STARTUP_SOUND_ENABLED = booleanPreferencesKey("dev_startup_sound_enabled")
         val THEME_CONFIG_JSON = stringPreferencesKey("advanced_theme_config_json")
         val SAVED_CUSTOM_PALETTES_JSON = stringPreferencesKey("saved_custom_palettes_json")
+        val DEV_MOD_LOADER = stringPreferencesKey("dev_mod_loader_v1")
+        val DEV_MOD_OVERRIDES = stringSetPreferencesKey("dev_mod_overrides_v1")
     }
 
     fun getLastBiblePositionSync(): Pair<String, Int> {
@@ -160,6 +164,9 @@ class TncfPreferencesRepository(private val context: Context) {
 
     fun hasCompletedAndroidSetupSync(): Boolean =
         syncBiblePrefs.getBoolean("has_completed_android_setup_v1", false)
+
+    fun getStartupIntroStyleSync(): StartupIntroStyle =
+        StartupIntroStyle.fromName(syncBiblePrefs.getString("dev_startup_intro_style", null))
 
     fun hasSeenWebsiteShutdownNoticeSync(): Boolean =
         syncBiblePrefs.getBoolean("has_seen_website_shutdown_notice_v1", false)
@@ -216,7 +223,9 @@ class TncfPreferencesRepository(private val context: Context) {
             devStartupIntroStyle = StartupIntroStyle.fromName(prefs[Keys.DEV_STARTUP_INTRO_STYLE]),
             devStartupSoundEnabled = prefs[Keys.DEV_STARTUP_SOUND_ENABLED] ?: true,
             themeConfig = AdvancedThemeConfig.fromJson(prefs[Keys.THEME_CONFIG_JSON].orEmpty()),
-            savedCustomPalettes = decodeCustomPaletteList(prefs[Keys.SAVED_CUSTOM_PALETTES_JSON].orEmpty())
+            savedCustomPalettes = decodeCustomPaletteList(prefs[Keys.SAVED_CUSTOM_PALETTES_JSON].orEmpty()),
+            devModLoader = ModLoaderProfile.fromName(prefs[Keys.DEV_MOD_LOADER]),
+            devModOverrides = prefs[Keys.DEV_MOD_OVERRIDES] ?: emptySet()
         )
     }
 
@@ -398,6 +407,9 @@ class TncfPreferencesRepository(private val context: Context) {
     }
 
     suspend fun setDevStartupIntroStyle(style: StartupIntroStyle) {
+        syncBiblePrefs.edit()
+            .putString("dev_startup_intro_style", style.name)
+            .apply()
         context.tncfDataStore.edit { prefs ->
             prefs[Keys.DEV_STARTUP_INTRO_STYLE] = style.name
         }
@@ -420,6 +432,54 @@ class TncfPreferencesRepository(private val context: Context) {
     suspend fun resetAllDevFlags() {
         context.tncfDataStore.edit { prefs ->
             prefs.remove(Keys.DEV_FEATURE_FLAGS)
+        }
+    }
+
+    suspend fun setDevModLoader(loader: ModLoaderProfile) {
+        context.tncfDataStore.edit { prefs ->
+            prefs[Keys.DEV_MOD_LOADER] = loader.name
+        }
+    }
+
+    suspend fun setDevModEnabled(modId: String, enabled: Boolean) {
+        val default = ModLoaderCatalog.defaultFor(modId)
+        context.tncfDataStore.edit { prefs ->
+            val current = prefs[Keys.DEV_MOD_OVERRIDES] ?: emptySet()
+            prefs[Keys.DEV_MOD_OVERRIDES] = current.withModOverride(modId, enabled, default)
+        }
+    }
+
+    suspend fun enableFabricLiteModPack() {
+        val overrides = buildSet {
+            for (mod in ModLoaderCatalog.allMods) {
+                val target = mod.loader == ModLoaderProfile.FABRIC
+                if (target != mod.defaultEnabled) {
+                    add("${mod.id}:${if (target) "1" else "0"}")
+                }
+            }
+        }
+        context.tncfDataStore.edit { prefs ->
+            prefs[Keys.DEV_MOD_LOADER] = ModLoaderProfile.FABRIC.name
+            prefs[Keys.DEV_MOD_OVERRIDES] = overrides
+        }
+    }
+
+    suspend fun disableAllDevMods() {
+        val overrides = buildSet {
+            for (mod in ModLoaderCatalog.allMods) {
+                if (mod.defaultEnabled) {
+                    add("${mod.id}:0")
+                }
+            }
+        }
+        context.tncfDataStore.edit { prefs ->
+            prefs[Keys.DEV_MOD_OVERRIDES] = overrides
+        }
+    }
+
+    suspend fun resetAllDevMods() {
+        context.tncfDataStore.edit { prefs ->
+            prefs.remove(Keys.DEV_MOD_OVERRIDES)
         }
     }
 

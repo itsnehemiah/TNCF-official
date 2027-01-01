@@ -35,6 +35,7 @@ import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeveloperMode
+import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.RestartAlt
@@ -81,6 +82,8 @@ import com.example.BuildConfig
 import com.example.data.DevFeatureFlag
 import com.example.data.DevFlagCategory
 import com.example.data.DeveloperFeatureCatalog
+import com.example.data.ModLoaderCatalog
+import com.example.data.ModLoaderProfile
 import com.example.data.TncfContent
 import com.example.data.resolveDevFlag
 import com.example.ui.TncfUiState
@@ -95,7 +98,8 @@ import kotlinx.coroutines.withContext
 
 private enum class DevDialogTab(val label: String) {
     CUSTOMIZE("Customize"),
-    FLAGS("Flags (200)")
+    FLAGS("Flags"),
+    MODS("Mods")
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -106,6 +110,11 @@ fun DeveloperOptionsDialog(
     onResetOverrides: () -> Unit,
     onToggleFeatureFlag: (flagId: String, enabled: Boolean) -> Unit = { _, _ -> },
     onResetAllFlags: () -> Unit = {},
+    onSelectModLoader: (ModLoaderProfile) -> Unit = {},
+    onToggleMod: (modId: String, enabled: Boolean) -> Unit = { _, _ -> },
+    onEnableFabricLitePack: () -> Unit = {},
+    onDisableAllMods: () -> Unit = {},
+    onResetMods: () -> Unit = {},
     onSaveStartupId: (String) -> Unit = {},
     onSetShowStartupIdOnSplash: (Boolean) -> Unit = {},
     onSetStartupIntroStyle: (com.example.data.StartupIntroStyle) -> Unit = {},
@@ -215,7 +224,7 @@ fun DeveloperOptionsDialog(
                                     )
                                 )
                                 Text(
-                                    text = "${allFlags.size} feature flags · ${prefs.devFeatureFlags.size} changed",
+                                    text = "${allFlags.size} flags · ${ModLoaderCatalog.TOTAL_MOD_COUNT} mods · ${prefs.devModLoader.displayName}",
                                     style = MaterialTheme.typography.bodySmall.copy(
                                         color = SoftIvory.copy(alpha = 0.82f)
                                     )
@@ -246,10 +255,10 @@ fun DeveloperOptionsDialog(
                 ) {
                     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                         DevDialogTab.entries.forEachIndexed { index, tab ->
-                            val label = if (tab == DevDialogTab.FLAGS) {
-                                "Flags (${allFlags.size})"
-                            } else {
-                                tab.label
+                            val label = when (tab) {
+                                DevDialogTab.CUSTOMIZE -> "Customize"
+                                DevDialogTab.FLAGS -> "Flags (${allFlags.size})"
+                                DevDialogTab.MODS -> "Mods (1K)"
                             }
                             SegmentedButton(
                                 selected = activeTab == tab,
@@ -261,10 +270,10 @@ fun DeveloperOptionsDialog(
                                 icon = {
                                     SegmentedButtonDefaults.Icon(active = activeTab == tab) {
                                         Icon(
-                                            imageVector = if (tab == DevDialogTab.CUSTOMIZE) {
-                                                Icons.Outlined.Tune
-                                            } else {
-                                                Icons.Outlined.Flag
+                                            imageVector = when (tab) {
+                                                DevDialogTab.CUSTOMIZE -> Icons.Outlined.Tune
+                                                DevDialogTab.FLAGS -> Icons.Outlined.Flag
+                                                DevDialogTab.MODS -> Icons.Outlined.Extension
                                             },
                                             contentDescription = null,
                                             modifier = Modifier.size(16.dp)
@@ -275,7 +284,7 @@ fun DeveloperOptionsDialog(
                                     .minimumInteractiveComponentSize()
                                     .testTag("dev_tab_${tab.name.lowercase()}")
                             ) {
-                                Text(label, maxLines = 1)
+                                Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
@@ -283,7 +292,18 @@ fun DeveloperOptionsDialog(
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-                if (activeTab == DevDialogTab.CUSTOMIZE) {
+                if (activeTab == DevDialogTab.MODS) {
+                    ModLoadersTab(
+                        selectedLoader = prefs.devModLoader,
+                        modOverrides = prefs.devModOverrides,
+                        onSelectLoader = onSelectModLoader,
+                        onToggleMod = onToggleMod,
+                        onEnableFabricLitePack = onEnableFabricLitePack,
+                        onDisableAllMods = onDisableAllMods,
+                        onResetMods = onResetMods,
+                        modifier = Modifier.weight(1f)
+                    )
+                } else if (activeTab == DevDialogTab.CUSTOMIZE) {
                     Column(
                         modifier = Modifier
                             .weight(1f)
@@ -496,7 +516,6 @@ fun DeveloperOptionsDialog(
                                 }
                                 Button(
                                     onClick = {
-                                        onSetStartupIntroStyle(com.example.data.StartupIntroStyle.CUSTOM_VIDEO)
                                         onDismiss()
                                         onPreviewIntroVideo()
                                     },

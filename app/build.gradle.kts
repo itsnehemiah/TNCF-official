@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.tncf.nottmh"
     minSdk = 24
     targetSdk = 36
-    versionCode = 12
-    versionName = "12.0"
+    versionCode = 13
+    versionName = "13.15"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

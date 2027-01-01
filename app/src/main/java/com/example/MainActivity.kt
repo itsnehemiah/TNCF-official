@@ -367,7 +367,8 @@ class MainActivity : ComponentActivity() {
                     } else {
                         null
                     },
-                    themeConfig = themeConfig
+                    themeConfig = themeConfig,
+                    modLoaderProfile = uiState.preferences.devModLoader
                 ) {
                     ParentalGateHost {
                         Box(modifier = Modifier.fillMaxSize()) {
@@ -413,7 +414,7 @@ fun TncfAppShell(
             0 -> {
                 val activeId = if (uiState.preferences.devShowStartupIdOnSplash) uiState.activeStartupId else null
                 val playSound = uiState.preferences.devStartupSoundEnabled
-                if (uiState.preferences.devStartupIntroStyle == StartupIntroStyle.CUSTOM_VIDEO) {
+                if (uiState.activeSplashStyle == StartupIntroStyle.CUSTOM_VIDEO) {
                     StartupVideoSplashScreen(
                         onFinished = viewModel::dismissSplashEarly,
                         startupId = activeId,
@@ -999,6 +1000,11 @@ private fun TncfMainNavigation(
                             onResetDeveloperOverrides = viewModel::resetDeveloperOverrides,
                             onToggleDevFeatureFlag = viewModel::setDevFeatureFlag,
                             onResetAllDevFlags = viewModel::resetAllDevFlags,
+                            onSelectDevModLoader = viewModel::setDevModLoader,
+                            onToggleDevMod = viewModel::setDevModEnabled,
+                            onEnableFabricLiteModPack = viewModel::enableFabricLiteModPack,
+                            onDisableAllDevMods = viewModel::disableAllDevMods,
+                            onResetAllDevMods = viewModel::resetAllDevMods,
                             onSaveDevStartupId = viewModel::saveDevStartupId,
                             onSetDevShowStartupIdOnSplash = viewModel::setDevShowStartupIdOnSplash,
                             onSetDevStartupIntroStyle = viewModel::setDevStartupIntroStyle,

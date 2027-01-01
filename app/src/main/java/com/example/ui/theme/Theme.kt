@@ -19,7 +19,9 @@ import com.example.data.AdvancedThemeConfig
 import com.example.data.ContrastMode
 import com.example.data.CornerStyle
 import com.example.data.CustomThemePalette
+import com.example.data.LocalModLoaderProfile
 import com.example.data.LocalThemeConfig
+import com.example.data.ModLoaderProfile
 import com.example.data.SurfaceStyle
 
 private fun readableOnColor(background: Color): Color =
@@ -264,20 +266,42 @@ private fun animateSchemeColors(target: ColorScheme, animate: Boolean): ColorSch
     )
 }
 
+private fun applyModLoaderTuning(
+    scheme: ColorScheme,
+    loader: ModLoaderProfile,
+    darkTheme: Boolean
+): ColorScheme = when (loader) {
+    // Fabric: Lite + High UI Clarity — crisp readable borders and clean contrast, zero bloat
+    ModLoaderProfile.FABRIC -> scheme.copy(
+        outline = scheme.outline.copy(alpha = (scheme.outline.alpha + 0.10f).coerceAtMost(0.92f)),
+        outlineVariant = scheme.outlineVariant.copy(alpha = (scheme.outlineVariant.alpha + 0.08f).coerceAtMost(0.85f))
+    )
+    // Quilt: Medium — balanced tonal surface layering
+    ModLoaderProfile.QUILT -> scheme
+    // NeoForge: High — expressive rich border accent & crisp container distinction (still pure vector)
+    ModLoaderProfile.NEOFORGE -> scheme.copy(
+        outline = blendColor(scheme.outline, scheme.secondary, if (darkTheme) 0.34f else 0.24f),
+        outlineVariant = blendColor(scheme.outlineVariant, scheme.primary, if (darkTheme) 0.22f else 0.16f)
+    )
+}
+
 @Composable
 fun TncfTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     largeReadingText: Boolean = false,
     customPalette: CustomThemePalette? = null,
     themeConfig: AdvancedThemeConfig = AdvancedThemeConfig(),
+    modLoaderProfile: ModLoaderProfile = ModLoaderProfile.FABRIC,
     content: @Composable () -> Unit
 ) {
-    val rawScheme = when {
+    val baseScheme = when {
         customPalette != null -> buildCustomColorScheme(customPalette, darkTheme, themeConfig)
         darkTheme -> buildTncfDarkScheme(themeConfig)
         else -> buildTncfLightScheme(themeConfig)
     }
-    val colorScheme = animateSchemeColors(rawScheme, animate = themeConfig.motionEnabled)
+    val rawScheme = applyModLoaderTuning(baseScheme, modLoaderProfile, darkTheme)
+    val shouldAnimate = themeConfig.motionEnabled && modLoaderProfile != ModLoaderProfile.FABRIC
+    val colorScheme = animateSchemeColors(rawScheme, animate = shouldAnimate)
     val typography = buildTncfTypography(
         largeReadingText = largeReadingText,
         typographyStyle = themeConfig.typographyStyle,
@@ -285,7 +309,10 @@ fun TncfTheme(
     )
     val shapes = buildTncfShapes(themeConfig.cornerStyle)
 
-    CompositionLocalProvider(LocalThemeConfig provides themeConfig) {
+    CompositionLocalProvider(
+        LocalThemeConfig provides themeConfig,
+        LocalModLoaderProfile provides modLoaderProfile
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = typography,

@@ -9,6 +9,7 @@ import com.example.data.BibleChapterItem
 import com.example.data.BibleChapterResult
 import com.example.data.BibleTranslation
 import com.example.data.CustomThemePalette
+import com.example.data.ModLoaderProfile
 import com.example.data.NivBibleCatalog
 import com.example.data.NivBibleRepository
 import com.example.data.PhotoStorageMode
@@ -116,6 +117,7 @@ data class SongsUiState(
 
 data class TncfUiState(
     val isLoadingSplash: Boolean = true,
+    val activeSplashStyle: StartupIntroStyle = StartupIntroStyle.CLASSIC_RED,
     val needsUsernameSetup: Boolean = false,
     val showWebsiteShutdownNotice: Boolean = false,
     val splashProgress: Float = 0f,
@@ -149,6 +151,7 @@ class TncfViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private val _isLoadingSplash = MutableStateFlow(true)
+    private val _activeSplashStyle = MutableStateFlow(preferencesRepository.getStartupIntroStyleSync())
     private val _needsUsernameSetup = MutableStateFlow(!preferencesRepository.hasCompletedAndroidSetupSync())
     private val _showWebsiteShutdownNotice = MutableStateFlow(!preferencesRepository.hasSeenWebsiteShutdownNoticeSync())
     private val _splashProgress = MutableStateFlow(0f)
@@ -333,14 +336,16 @@ class TncfViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private val splashAndScriptureFlow = combine(
-        _isLoadingSplash,
-        _needsUsernameSetup,
-        _showWebsiteShutdownNotice,
-        _splashProgress,
-        _activeScriptureIndex
-    ) { isLoading, needsUsername, showWebsiteNotice, progress, scriptureIdx ->
+        combine(_isLoadingSplash, _activeSplashStyle, _needsUsernameSetup) { isLoading, activeStyle, needsUsername ->
+            Triple(isLoading, activeStyle, needsUsername)
+        },
+        combine(_showWebsiteShutdownNotice, _splashProgress, _activeScriptureIndex) { showWebsiteNotice, progress, scriptureIdx ->
+            Triple(showWebsiteNotice, progress, scriptureIdx)
+        }
+    ) { (isLoading, activeStyle, needsUsername), (showWebsiteNotice, progress, scriptureIdx) ->
         StartupSnapshot(
             isLoadingSplash = isLoading,
+            activeSplashStyle = activeStyle,
             needsUsernameSetup = needsUsername,
             showWebsiteShutdownNotice = showWebsiteNotice,
             splashProgress = progress,
@@ -373,6 +378,7 @@ class TncfViewModel(application: Application) : AndroidViewModel(application) {
     ) { startup, videoSnapshot, bibleState, songsState, prefs ->
         TncfUiState(
             isLoadingSplash = startup.isLoadingSplash,
+            activeSplashStyle = startup.activeSplashStyle,
             needsUsernameSetup = startup.needsUsernameSetup,
             showWebsiteShutdownNotice = startup.showWebsiteShutdownNotice,
             splashProgress = startup.splashProgress,
@@ -391,11 +397,13 @@ class TncfViewModel(application: Application) : AndroidViewModel(application) {
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = TncfUiState(
+            activeSplashStyle = preferencesRepository.getStartupIntroStyleSync(),
             needsUsernameSetup = !preferencesRepository.hasCompletedAndroidSetupSync(),
             showWebsiteShutdownNotice = !preferencesRepository.hasSeenWebsiteShutdownNoticeSync(),
             preferences = TncfUserPreferences(
                 username = preferencesRepository.getSavedUsernameSync(),
-                hasSeenUsernamePrompt = preferencesRepository.hasCompletedUsernamePromptSync()
+                hasSeenUsernamePrompt = preferencesRepository.hasCompletedUsernamePromptSync(),
+                devStartupIntroStyle = preferencesRepository.getStartupIntroStyleSync()
             ),
             sessionStartupId = sessionStartupId
         )
@@ -455,11 +463,10 @@ class TncfViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun runSplashSequence(overrideStyle: StartupIntroStyle? = null) {
         viewModelScope.launch {
-            _isLoadingSplash.value = true
+            val style = overrideStyle ?: preferencesRepository.getStartupIntroStyleSync()
+            _activeSplashStyle.value = style
             _splashProgress.value = 0f
-            val style = overrideStyle ?: runCatching {
-                preferencesRepository.preferencesFlow.first().devStartupIntroStyle
-            }.getOrDefault(StartupIntroStyle.CLASSIC_RED)
+            _isLoadingSplash.value = true
             if (style == StartupIntroStyle.CUSTOM_VIDEO) {
                 // StartupVideoSplashScreen owns completion timing (with its own safety timeout)
                 return@launch
@@ -1059,6 +1066,36 @@ class TncfViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun setDevModLoader(loader: ModLoaderProfile) {
+        viewModelScope.launch {
+            preferencesRepository.setDevModLoader(loader)
+        }
+    }
+
+    fun setDevModEnabled(modId: String, enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesRepository.setDevModEnabled(modId, enabled)
+        }
+    }
+
+    fun enableFabricLiteModPack() {
+        viewModelScope.launch {
+            preferencesRepository.enableFabricLiteModPack()
+        }
+    }
+
+    fun disableAllDevMods() {
+        viewModelScope.launch {
+            preferencesRepository.disableAllDevMods()
+        }
+    }
+
+    fun resetAllDevMods() {
+        viewModelScope.launch {
+            preferencesRepository.resetAllDevMods()
+        }
+    }
+
     fun addPrayerRequest(authorName: String, message: String) {
         viewModelScope.launch {
             preferencesRepository.addPrayerRequest(authorName, message)
@@ -1104,6 +1141,7 @@ class TncfViewModel(application: Application) : AndroidViewModel(application) {
 
     private data class StartupSnapshot(
         val isLoadingSplash: Boolean,
+        val activeSplashStyle: StartupIntroStyle,
         val needsUsernameSetup: Boolean,
         val showWebsiteShutdownNotice: Boolean,
         val splashProgress: Float,
