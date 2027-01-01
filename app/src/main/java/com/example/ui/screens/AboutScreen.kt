@@ -87,6 +87,7 @@ import com.example.data.TncfContent
 import com.example.ui.TncfUiState
 import com.example.ui.components.DeveloperOptionsDialog
 import com.example.ui.components.LocalParentalGate
+import com.example.ui.components.RulesAndTosCard
 import com.example.ui.components.ShareAppQrDialog
 import com.example.ui.theme.PlayfairDisplayFamily
 
@@ -121,6 +122,10 @@ fun AboutScreen(
     onEnableFabricLiteModPack: () -> Unit = {},
     onDisableAllDevMods: () -> Unit = {},
     onResetAllDevMods: () -> Unit = {},
+    onSaveCustomMod: (com.example.data.CustomMod) -> Unit = {},
+    onToggleCustomMod: (String, Boolean) -> Unit = { _, _ -> },
+    onDeleteCustomMod: (String) -> Unit = {},
+    onSaveDreamsUiConfig: (com.example.data.DreamsUiConfig) -> Unit = {},
     onSaveDevStartupId: (String) -> Unit = {},
     onSetDevShowStartupIdOnSplash: (Boolean) -> Unit = {},
     onSetDevStartupIntroStyle: (com.example.data.StartupIntroStyle) -> Unit = {},
@@ -188,6 +193,7 @@ fun AboutScreen(
                                 }
                             )
                             PrivacyNoticeCard()
+                            RulesAndTosCard()
                         }
 
                         Column(
@@ -282,6 +288,7 @@ fun AboutScreen(
                     )
                 }
                 item { PrivacyNoticeCard() }
+                item { RulesAndTosCard() }
             }
 
             if (uiState.preferences.developerOptionsEnabled) {
@@ -409,6 +416,10 @@ fun AboutScreen(
             onEnableFabricLitePack = onEnableFabricLiteModPack,
             onDisableAllMods = onDisableAllDevMods,
             onResetMods = onResetAllDevMods,
+            onSaveCustomMod = onSaveCustomMod,
+            onToggleCustomMod = onToggleCustomMod,
+            onDeleteCustomMod = onDeleteCustomMod,
+            onSaveDreamsUiConfig = onSaveDreamsUiConfig,
             onSaveStartupId = onSaveDevStartupId,
             onSetShowStartupIdOnSplash = onSetDevShowStartupIdOnSplash,
             onSetStartupIntroStyle = onSetDevStartupIntroStyle,

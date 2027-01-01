@@ -8,10 +8,17 @@
     <string name="nav_home">Home</string>
     <string name="nav_bible">Bible</string>
     <string name="nav_challenge">Challenge</string>
+    <string name="nav_questions">Questions</string>
     <string name="nav_songs">Songs</string>
     <string name="nav_videos">Videos</string>
     <string name="nav_website">Website</string>
     <string name="nav_photos">Photos</string>
+    <string name="nav_events">Events</string>
+    <string name="nav_devotional">Devotional</string>
+    <string name="nav_plans">Plans</string>
+    <string name="nav_prayer">Prayer</string>
+    <string name="nav_notes">Notes</string>
+    <string name="nav_timer">Timer</string>
     <string name="nav_its_ai">its.ai</string>
     <string name="nav_themes">Themes</string>
     <string name="nav_about">About</string>

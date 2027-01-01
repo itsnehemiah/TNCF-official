@@ -45,6 +45,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.AutoStories
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
@@ -54,7 +58,14 @@ import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.OndemandVideo
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Quiz
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.VolunteerActivism
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.AutoStories
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Checklist
+import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Info
@@ -64,6 +75,9 @@ import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.OndemandVideo
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.Quiz
+import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material.icons.outlined.VolunteerActivism
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -119,6 +133,7 @@ import com.example.data.ActiveDevFlags
 import com.example.data.LocalDevFlags
 import com.example.data.StartupIntroStyle
 import com.example.data.ThemeMode
+import com.example.data.resolveActiveCustomModEffect
 import com.example.firebase.SharedPhotosRepository
 import com.example.firebase.configureAppCheck
 import com.example.firebase.refreshAppCheckDebugToken
@@ -139,13 +154,19 @@ import com.example.ui.components.WebsiteShutdownNoticeDialog
 import com.example.ui.components.VideoPlayerSheet
 import com.example.ui.screens.AboutScreen
 import com.example.ui.screens.BibleChallengeScreen
+import com.example.ui.screens.BibleQuestionsScreen
 import com.example.ui.screens.BibleScreen
+import com.example.ui.screens.DevotionalScreen
 import com.example.ui.screens.EventsScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.ItsAiScreen
 import com.example.ui.screens.MainMenuScreen
 import com.example.ui.screens.PhotosScreen
+import com.example.ui.screens.PrayerTimerScreen
 import com.example.ui.screens.PrayerVideosScreen
+import com.example.ui.screens.PrayerWallScreen
+import com.example.ui.screens.ReadingPlanScreen
+import com.example.ui.screens.SermonNotesScreen
 import com.example.ui.screens.SongsScreen
 import com.example.ui.screens.ThemeStudioScreen
 import com.example.ui.screens.WebsiteScreen
@@ -158,6 +179,12 @@ private object TncfRoutes {
     const val EVENTS = "events"
     const val BIBLE = "bible"
     const val CHALLENGE = "challenge"
+    const val QUESTIONS = "questions"
+    const val DEVOTIONAL = "devotional"
+    const val PLANS = "plans"
+    const val PRAYER = "prayer"
+    const val NOTES = "notes"
+    const val TIMER = "timer"
     const val SONGS = "songs"
     const val VIDEOS = "videos"
     const val PHOTOS = "photos?photoId={photoId}"
@@ -171,6 +198,15 @@ private object TncfRoutes {
         return if (photoId.isNullOrBlank()) PHOTOS_BASE else "$PHOTOS_BASE?photoId=$photoId"
     }
 }
+
+private val developerOnlyBarRoutes = setOf(
+    TncfRoutes.DEVOTIONAL,
+    TncfRoutes.PLANS,
+    TncfRoutes.PRAYER,
+    TncfRoutes.NOTES,
+    TncfRoutes.TIMER,
+    TncfRoutes.EVENTS
+)
 
 private data class NavDestinationItem(
     val route: String,
@@ -203,11 +239,60 @@ private val phoneDestinations = listOf(
         testTag = "nav_challenge"
     ),
     NavDestinationItem(
+        route = TncfRoutes.QUESTIONS,
+        labelRes = R.string.nav_questions,
+        selectedIcon = Icons.Filled.Quiz,
+        unselectedIcon = Icons.Outlined.Quiz,
+        testTag = "nav_questions"
+    ),
+    NavDestinationItem(
+        route = TncfRoutes.DEVOTIONAL,
+        labelRes = R.string.nav_devotional,
+        selectedIcon = Icons.Filled.AutoStories,
+        unselectedIcon = Icons.Outlined.AutoStories,
+        testTag = "nav_devotional"
+    ),
+    NavDestinationItem(
+        route = TncfRoutes.PLANS,
+        labelRes = R.string.nav_plans,
+        selectedIcon = Icons.Filled.Checklist,
+        unselectedIcon = Icons.Outlined.Checklist,
+        testTag = "nav_plans"
+    ),
+    NavDestinationItem(
         route = TncfRoutes.SONGS,
         labelRes = R.string.nav_songs,
         selectedIcon = Icons.Filled.LibraryMusic,
         unselectedIcon = Icons.Outlined.LibraryMusic,
         testTag = "nav_songs"
+    ),
+    NavDestinationItem(
+        route = TncfRoutes.PRAYER,
+        labelRes = R.string.nav_prayer,
+        selectedIcon = Icons.Filled.VolunteerActivism,
+        unselectedIcon = Icons.Outlined.VolunteerActivism,
+        testTag = "nav_prayer"
+    ),
+    NavDestinationItem(
+        route = TncfRoutes.NOTES,
+        labelRes = R.string.nav_notes,
+        selectedIcon = Icons.Filled.EditNote,
+        unselectedIcon = Icons.Outlined.EditNote,
+        testTag = "nav_notes"
+    ),
+    NavDestinationItem(
+        route = TncfRoutes.TIMER,
+        labelRes = R.string.nav_timer,
+        selectedIcon = Icons.Filled.Timer,
+        unselectedIcon = Icons.Outlined.Timer,
+        testTag = "nav_timer"
+    ),
+    NavDestinationItem(
+        route = TncfRoutes.EVENTS,
+        labelRes = R.string.nav_events,
+        selectedIcon = Icons.Filled.CalendarMonth,
+        unselectedIcon = Icons.Outlined.CalendarMonth,
+        testTag = "nav_events"
     ),
     NavDestinationItem(
         route = TncfRoutes.VIDEOS,
@@ -246,70 +331,7 @@ private val phoneDestinations = listOf(
     )
 )
 
-private val tabletDestinations = listOf(
-    NavDestinationItem(
-        route = TncfRoutes.HOME,
-        labelRes = R.string.nav_home,
-        selectedIcon = Icons.Filled.Home,
-        unselectedIcon = Icons.Outlined.Home,
-        testTag = "nav_home"
-    ),
-    NavDestinationItem(
-        route = TncfRoutes.BIBLE,
-        labelRes = R.string.nav_bible,
-        selectedIcon = Icons.Filled.MenuBook,
-        unselectedIcon = Icons.Outlined.MenuBook,
-        testTag = "nav_bible"
-    ),
-    NavDestinationItem(
-        route = TncfRoutes.CHALLENGE,
-        labelRes = R.string.nav_challenge,
-        selectedIcon = Icons.Filled.EmojiEvents,
-        unselectedIcon = Icons.Outlined.EmojiEvents,
-        testTag = "nav_challenge"
-    ),
-    NavDestinationItem(
-        route = TncfRoutes.SONGS,
-        labelRes = R.string.nav_songs,
-        selectedIcon = Icons.Filled.LibraryMusic,
-        unselectedIcon = Icons.Outlined.LibraryMusic,
-        testTag = "nav_songs"
-    ),
-    NavDestinationItem(
-        route = TncfRoutes.VIDEOS,
-        labelRes = R.string.nav_videos,
-        selectedIcon = Icons.Filled.OndemandVideo,
-        unselectedIcon = Icons.Outlined.OndemandVideo,
-        testTag = "nav_videos"
-    ),
-    NavDestinationItem(
-        route = TncfRoutes.PHOTOS_BASE,
-        labelRes = R.string.nav_photos,
-        selectedIcon = Icons.Filled.PhotoLibrary,
-        unselectedIcon = Icons.Outlined.PhotoLibrary,
-        testTag = "nav_photos"
-    ),
-    NavDestinationItem(
-        route = TncfRoutes.ITS_AI,
-        labelRes = R.string.nav_its_ai,
-        selectedIcon = Icons.Filled.AutoAwesome,
-        unselectedIcon = Icons.Outlined.AutoAwesome,
-        testTag = "nav_its_ai"
-    ),
-    NavDestinationItem(
-        route = TncfRoutes.ABOUT,
-        labelRes = R.string.nav_about,
-        selectedIcon = Icons.Filled.Info,
-        unselectedIcon = Icons.Outlined.Info,
-        testTag = "nav_about"
-    ),
-    NavDestinationItem(
-        route = TncfRoutes.THEMES,
-        labelRes = R.string.nav_themes,
-        selectedIcon = Icons.Filled.Palette,
-        unselectedIcon = Icons.Outlined.Palette,
-        testTag = "nav_themes"
-    ),
+private val tabletDestinations = phoneDestinations + listOf(
     NavDestinationItem(
         route = TncfRoutes.WEBSITE,
         labelRes = R.string.nav_website,
@@ -358,6 +380,19 @@ class MainActivity : ComponentActivity() {
             }
 
             val themeConfig = uiState.preferences.themeConfig
+            val customModEffect = remember(uiState.preferences.devCustomMods) {
+                resolveActiveCustomModEffect(uiState.preferences.devCustomMods)
+            }
+            val effectiveDreamsUi = remember(
+                uiState.preferences.developerOptionsEnabled,
+                uiState.preferences.dreamsUiConfig
+            ) {
+                if (uiState.preferences.developerOptionsEnabled) {
+                    uiState.preferences.dreamsUiConfig
+                } else {
+                    com.example.data.DreamsUiConfig()
+                }
+            }
             CompositionLocalProvider(LocalDevFlags provides activeDevFlags) {
                 TncfTheme(
                     darkTheme = useDarkTheme,
@@ -368,7 +403,9 @@ class MainActivity : ComponentActivity() {
                         null
                     },
                     themeConfig = themeConfig,
-                    modLoaderProfile = uiState.preferences.devModLoader
+                    modLoaderProfile = uiState.preferences.devModLoader,
+                    customModEffect = customModEffect,
+                    dreamsUiConfig = effectiveDreamsUi
                 ) {
                     ParentalGateHost {
                         Box(modifier = Modifier.fillMaxSize()) {
@@ -384,6 +421,17 @@ class MainActivity : ComponentActivity() {
                                 uiState = uiState,
                                 viewModel = viewModel
                             )
+                            if (effectiveDreamsUi.enabled &&
+                                effectiveDreamsUi.showHudPill &&
+                                !uiState.isLoadingSplash &&
+                                !uiState.needsUsernameSetup
+                            ) {
+                                com.example.ui.components.DreamsUiHudOverlay(
+                                    config = effectiveDreamsUi,
+                                    fallbackPlayerName = uiState.preferences.username,
+                                    modifier = Modifier.align(Alignment.TopEnd)
+                                )
+                            }
                         }
                     }
                 }
@@ -540,24 +588,28 @@ private fun TncfMainNavigation(
 
     val visiblePhoneDestinations = remember(
         uiState.preferences.itsAiEnabled,
-        uiState.preferences.themesEnabled
+        uiState.preferences.themesEnabled,
+        uiState.preferences.developerOptionsEnabled
     ) {
         phoneDestinations.filter { destination ->
-            when (destination.route) {
-                TncfRoutes.ITS_AI -> uiState.preferences.itsAiEnabled
-                TncfRoutes.THEMES -> uiState.preferences.themesEnabled
+            when {
+                destination.route == TncfRoutes.ITS_AI -> uiState.preferences.itsAiEnabled
+                destination.route == TncfRoutes.THEMES -> uiState.preferences.themesEnabled
+                destination.route in developerOnlyBarRoutes -> uiState.preferences.developerOptionsEnabled
                 else -> true
             }
         }
     }
     val visibleTabletDestinations = remember(
         uiState.preferences.itsAiEnabled,
-        uiState.preferences.themesEnabled
+        uiState.preferences.themesEnabled,
+        uiState.preferences.developerOptionsEnabled
     ) {
         tabletDestinations.filter { destination ->
-            when (destination.route) {
-                TncfRoutes.ITS_AI -> uiState.preferences.itsAiEnabled
-                TncfRoutes.THEMES -> uiState.preferences.themesEnabled
+            when {
+                destination.route == TncfRoutes.ITS_AI -> uiState.preferences.itsAiEnabled
+                destination.route == TncfRoutes.THEMES -> uiState.preferences.themesEnabled
+                destination.route in developerOnlyBarRoutes -> uiState.preferences.developerOptionsEnabled
                 else -> true
             }
         }
@@ -777,6 +829,15 @@ private fun TncfMainNavigation(
                     composable(TncfRoutes.CHALLENGE) {
                         BibleChallengeScreen()
                     }
+                    composable(TncfRoutes.QUESTIONS) {
+                        BibleQuestionsScreen(
+                            onOpenBibleChapter = { bookId, chapter ->
+                                val book = com.example.data.NivBibleCatalog.findBookById(bookId)
+                                viewModel.loadBibleChapter(book, chapter)
+                                navigateToTopLevel(TncfRoutes.BIBLE)
+                            }
+                        )
+                    }
                     composable(TncfRoutes.ITS_AI) {
                         if (uiState.preferences.itsAiEnabled) {
                             ItsAiScreen(
@@ -846,6 +907,49 @@ private fun TncfMainNavigation(
                         EventsScreen(
                             onOpenMainMenu = ::returnToMainMenu,
                             onTriggerNoticeNotification = ::triggerNoticeNotification
+                        )
+                    }
+                    composable(TncfRoutes.DEVOTIONAL) {
+                        DevotionalScreen(
+                            onOpenBibleChapter = { bookId, chapter ->
+                                val book = com.example.data.NivBibleCatalog.findBookById(bookId)
+                                viewModel.loadBibleChapter(book, chapter)
+                                navigateToTopLevel(TncfRoutes.BIBLE)
+                            }
+                        )
+                    }
+                    composable(TncfRoutes.PLANS) {
+                        ReadingPlanScreen(
+                            completedDays = uiState.preferences.completedReadingDays,
+                            onToggleDay = viewModel::toggleReadingPlanDay,
+                            onOpenBibleChapter = { bookId, chapter ->
+                                val book = com.example.data.NivBibleCatalog.findBookById(bookId)
+                                viewModel.loadBibleChapter(book, chapter)
+                                navigateToTopLevel(TncfRoutes.BIBLE)
+                            }
+                        )
+                    }
+                    composable(TncfRoutes.PRAYER) {
+                        PrayerWallScreen(
+                            prayerRequests = uiState.preferences.prayerRequests,
+                            defaultAuthorName = uiState.preferences.username,
+                            onAddPrayerRequest = viewModel::addPrayerRequest,
+                            onPrayForRequest = viewModel::incrementPrayerSupport,
+                            onToggleAnswered = viewModel::togglePrayerAnswered,
+                            onDeleteRequest = viewModel::deletePrayerRequest
+                        )
+                    }
+                    composable(TncfRoutes.NOTES) {
+                        SermonNotesScreen(
+                            notes = uiState.preferences.sermonNotes,
+                            onSaveNote = viewModel::saveSermonNote,
+                            onDeleteNote = viewModel::deleteSermonNote
+                        )
+                    }
+                    composable(TncfRoutes.TIMER) {
+                        PrayerTimerScreen(
+                            completedSessions = uiState.preferences.prayerTimerSessions,
+                            onSessionCompleted = viewModel::incrementPrayerTimerSessions
                         )
                     }
                     composable(TncfRoutes.BIBLE) {
@@ -1005,6 +1109,10 @@ private fun TncfMainNavigation(
                             onEnableFabricLiteModPack = viewModel::enableFabricLiteModPack,
                             onDisableAllDevMods = viewModel::disableAllDevMods,
                             onResetAllDevMods = viewModel::resetAllDevMods,
+                            onSaveCustomMod = viewModel::saveCustomMod,
+                            onToggleCustomMod = viewModel::toggleCustomMod,
+                            onDeleteCustomMod = viewModel::deleteCustomMod,
+                            onSaveDreamsUiConfig = viewModel::saveDreamsUiConfig,
                             onSaveDevStartupId = viewModel::saveDevStartupId,
                             onSetDevShowStartupIdOnSplash = viewModel::setDevShowStartupIdOnSplash,
                             onSetDevStartupIntroStyle = viewModel::setDevStartupIntroStyle,

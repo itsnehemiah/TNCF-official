@@ -1,13 +1,16 @@
 package com.example.data
 
 import android.content.Context
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.BufferedInputStream
 import java.io.BufferedReader
+import java.io.InputStream
 import java.io.InputStreamReader
+import java.io.PushbackInputStream
 import java.util.zip.GZIPInputStream
 
 sealed interface BibleChapterItem {
@@ -66,7 +69,7 @@ class NivBibleRepository(private val context: Context) {
                 book = book,
                 chapter = safeChapter,
                 translation = translation,
-                message = "Unable to open ${book.displayName(translation)} $safeChapter (${translation.badge}).",
+                message = "Unable to open ${book.displayName(translation)} $safeChapter (${translation.badge}). Please tap Retry.",
                 webUrl = url
             )
         } else {
@@ -80,24 +83,49 @@ class NivBibleRepository(private val context: Context) {
         }
     }
 
+    private fun openPossiblyGzipped(assetName: String): InputStream {
+        val raw = context.assets.open(assetName)
+        val pushback = PushbackInputStream(BufferedInputStream(raw, 32 * 1024), 2)
+        val header = ByteArray(2)
+        val read = pushback.read(header)
+        if (read > 0) {
+            pushback.unread(header, 0, read)
+        }
+        val isGzip = read == 2 &&
+            (header[0].toInt() and 0xFF) == 0x1F &&
+            (header[1].toInt() and 0xFF) == 0x8B
+        return if (isGzip) {
+            BufferedInputStream(GZIPInputStream(pushback, 32 * 1024), 32 * 1024)
+        } else {
+            pushback
+        }
+    }
+
     private suspend fun ensureLoaded(
         translation: BibleTranslation
     ): Map<String, List<BibleChapterItem>> {
-        caches[translation]?.let { return it }
+        caches[translation]?.let { cached ->
+            if (cached.isNotEmpty()) return cached
+        }
         return loadMutex.withLock {
-            caches[translation]?.let { return@withLock it }
+            caches[translation]?.let { cached ->
+                if (cached.isNotEmpty()) return@withLock cached
+            }
             val loaded = HashMap<String, MutableList<BibleChapterItem>>(1200)
-            runCatching {
+            var completedCleanly = false
+            try {
                 val inputStream = when (translation) {
-                    BibleTranslation.BSB -> BufferedInputStream(context.assets.open("bsb_bible.tsv"), 32 * 1024)
-                    BibleTranslation.MAL1910 -> BufferedInputStream(
-                        GZIPInputStream(context.assets.open("mal_1910_bible.tsv.gz")),
-                        32 * 1024
-                    )
+                    BibleTranslation.BSB -> openPossiblyGzipped("bsb_bible.tsv")
+                    BibleTranslation.MAL1910 -> openPossiblyGzipped("mal_1910_bible.tsv.gz")
                 }
                 inputStream.use { stream ->
-                    BufferedReader(InputStreamReader(stream, Charsets.UTF_8)).useLines { lines ->
-                        lines.forEach { line ->
+                    BufferedReader(InputStreamReader(stream, Charsets.UTF_8), 32 * 1024).useLines { lines ->
+                        lines.forEach { rawLine ->
+                            val line = if (rawLine.startsWith('\uFEFF')) {
+                                rawLine.substring(1).trimEnd('\r')
+                            } else {
+                                rawLine.trimEnd('\r')
+                            }
                             val t1 = line.indexOf('\t')
                             if (t1 <= 0) return@forEach
                             val t2 = line.indexOf('\t', t1 + 1)
@@ -105,21 +133,31 @@ class NivBibleRepository(private val context: Context) {
                             val t3 = line.indexOf('\t', t2 + 1)
                             if (t3 <= t2) return@forEach
 
-                            val bookId = line.substring(0, t1)
-                            val ch = line.substring(t1 + 1, t2).toIntOrNull() ?: return@forEach
-                            val verseNum = line.substring(t2 + 1, t3).toIntOrNull() ?: return@forEach
-                            val text = line.substring(t3 + 1)
-                            if (text.isNotEmpty()) {
+                            val bookId = line.substring(0, t1).trim()
+                            val ch = line.substring(t1 + 1, t2).trim().toIntOrNull() ?: return@forEach
+                            val verseNum = line.substring(t2 + 1, t3).trim().toIntOrNull() ?: return@forEach
+                            val text = line.substring(t3 + 1).trim()
+                            if (bookId.isNotEmpty() && text.isNotEmpty()) {
                                 val key = "$bookId:$ch"
-                                loaded.getOrPut(key) { ArrayList() }
+                                loaded.getOrPut(key) { ArrayList(28) }
                                     .add(BibleChapterItem.Verse(verseNum, text))
                             }
                         }
                     }
                 }
+                completedCleanly = loaded.isNotEmpty()
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
+                // Do not poison the cache — allow subsequent retry to reload cleanly.
+                completedCleanly = false
             }
-            caches[translation] = loaded
-            loaded
+            if (completedCleanly) {
+                caches[translation] = loaded
+                loaded
+            } else {
+                emptyMap()
+            }
         }
     }
 }

@@ -8,6 +8,7 @@ import com.example.data.BibleBook
 import com.example.data.BibleChapterItem
 import com.example.data.BibleChapterResult
 import com.example.data.BibleTranslation
+import com.example.data.CustomMod
 import com.example.data.CustomThemePalette
 import com.example.data.ModLoaderProfile
 import com.example.data.NivBibleCatalog
@@ -1093,6 +1094,54 @@ class TncfViewModel(application: Application) : AndroidViewModel(application) {
     fun resetAllDevMods() {
         viewModelScope.launch {
             preferencesRepository.resetAllDevMods()
+        }
+    }
+
+    fun saveCustomMod(mod: CustomMod) {
+        viewModelScope.launch {
+            preferencesRepository.saveCustomMod(mod)
+        }
+    }
+
+    fun toggleCustomMod(modId: String, enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesRepository.toggleCustomMod(modId, enabled)
+        }
+    }
+
+    fun deleteCustomMod(modId: String) {
+        viewModelScope.launch {
+            preferencesRepository.deleteCustomMod(modId)
+        }
+    }
+
+    fun saveDreamsUiConfig(config: com.example.data.DreamsUiConfig) {
+        viewModelScope.launch {
+            preferencesRepository.saveDreamsUiConfig(config)
+        }
+    }
+
+    fun saveSermonNote(note: com.example.data.SermonNote) {
+        viewModelScope.launch {
+            preferencesRepository.saveSermonNote(note)
+        }
+    }
+
+    fun deleteSermonNote(noteId: String) {
+        viewModelScope.launch {
+            preferencesRepository.deleteSermonNote(noteId)
+        }
+    }
+
+    fun toggleReadingPlanDay(dayId: String) {
+        viewModelScope.launch {
+            preferencesRepository.toggleReadingPlanDay(dayId)
+        }
+    }
+
+    fun incrementPrayerTimerSessions() {
+        viewModelScope.launch {
+            preferencesRepository.incrementPrayerTimerSessions()
         }
     }
 

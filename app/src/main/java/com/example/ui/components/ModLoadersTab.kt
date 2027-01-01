@@ -22,14 +22,18 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Clear
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -58,6 +62,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.BuiltInMod
+import com.example.data.CustomMod
+import com.example.data.DreamsUiConfig
 import com.example.data.ModCategory
 import com.example.data.ModLoaderCatalog
 import com.example.data.ModLoaderProfile
@@ -67,11 +73,18 @@ import com.example.data.ModLoaderProfile
 fun ModLoadersTab(
     selectedLoader: ModLoaderProfile,
     modOverrides: Set<String>,
+    customMods: List<CustomMod> = emptyList(),
     onSelectLoader: (ModLoaderProfile) -> Unit,
     onToggleMod: (modId: String, enabled: Boolean) -> Unit,
     onEnableFabricLitePack: () -> Unit,
     onDisableAllMods: () -> Unit,
     onResetMods: () -> Unit,
+    onSaveCustomMod: (CustomMod) -> Unit = {},
+    onToggleCustomMod: (modId: String, enabled: Boolean) -> Unit = { _, _ -> },
+    onDeleteCustomMod: (modId: String) -> Unit = {},
+    dreamsUiConfig: DreamsUiConfig = DreamsUiConfig(),
+    fallbackPlayerName: String = "",
+    onSaveDreamsUiConfig: (DreamsUiConfig) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -79,25 +92,32 @@ fun ModLoadersTab(
     var loaderFilter by remember { mutableStateOf<ModLoaderProfile?>(null) }
     var categoryFilter by remember { mutableStateOf(ModCategory.ALL) }
     var enabledOnly by remember { mutableStateOf(false) }
+    var classicsOnly by remember { mutableStateOf(false) }
+    var showBuilderDialog by remember { mutableStateOf(false) }
+    var editingCustomMod by remember { mutableStateOf<CustomMod?>(null) }
 
     val allMods = remember { ModLoaderCatalog.allMods }
     val enabledCount = remember(modOverrides) { ModLoaderCatalog.countEnabled(modOverrides) }
     val overridesBytes = remember(modOverrides) { ModLoaderCatalog.estimateOverridesBytes(modOverrides) }
 
-    val filteredMods = remember(searchQuery, loaderFilter, categoryFilter, enabledOnly, modOverrides) {
+    val overridesFilterKey = if (enabledOnly) modOverrides else emptySet()
+    val filteredMods = remember(searchQuery, loaderFilter, categoryFilter, enabledOnly, classicsOnly, overridesFilterKey) {
         val q = searchQuery.trim().lowercase()
         allMods.filter { mod ->
             val matchLoader = loaderFilter == null || mod.loader == loaderFilter
             val matchCategory = categoryFilter == ModCategory.ALL || mod.category == categoryFilter
-            val isOn = ModLoaderCatalog.resolveModEnabled(mod.id, modOverrides, mod.defaultEnabled)
-            val matchEnabled = !enabledOnly || isOn
+            val matchClassic = !classicsOnly || mod.isClassic
+            val matchEnabled = !enabledOnly ||
+                ModLoaderCatalog.resolveModEnabled(mod.id, overridesFilterKey, mod.defaultEnabled)
             val matchQuery = q.isEmpty() ||
                 mod.name.lowercase().contains(q) ||
                 mod.summary.lowercase().contains(q) ||
                 mod.codeLabel.lowercase().contains(q) ||
                 mod.category.label.lowercase().contains(q) ||
-                mod.loader.displayName.lowercase().contains(q)
-            matchLoader && matchCategory && matchEnabled && matchQuery
+                mod.loader.displayName.lowercase().contains(q) ||
+                mod.uiElementsLabel.lowercase().contains(q) ||
+                (mod.isClassic && "classic".contains(q))
+            matchLoader && matchCategory && matchClassic && matchEnabled && matchQuery
         }
     }
 
@@ -144,7 +164,7 @@ fun ModLoadersTab(
                                 color = MaterialTheme.colorScheme.secondaryContainer
                             ) {
                                 Text(
-                                    text = "0 MB extra",
+                                    text = "1,000 each · 0 MB",
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                     color = MaterialTheme.colorScheme.onSecondaryContainer,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
@@ -155,6 +175,11 @@ fun ModLoadersTab(
                             text = "Active: ${selectedLoader.displayName} (${selectedLoader.uiQualityBadge}) · $enabledCount / ${ModLoaderCatalog.TOTAL_MOD_COUNT} mods on · Prefs ${overridesBytes} B",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = "Default: only Fabric Performance ON (${ModLoaderCatalog.defaultEnabledCount}) · ${ModLoaderCatalog.classicCount} Classics included",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
                         )
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -174,6 +199,14 @@ fun ModLoadersTab(
                         }
                     }
                 }
+            }
+
+            item(key = "dreams_ui_section") {
+                DreamsUiCard(
+                    config = dreamsUiConfig,
+                    fallbackPlayerName = fallbackPlayerName,
+                    onUpdateConfig = onSaveDreamsUiConfig
+                )
             }
 
             item(key = "loader_cards") {
@@ -206,6 +239,71 @@ fun ModLoadersTab(
                 }
             }
 
+            item(key = "custom_mods_section") {
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Your Custom Mods (${customMods.size})",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.secondary
+                                )
+                                Text(
+                                    text = "Build your own lightweight mods and pick exact UI elements.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Button(
+                            onClick = {
+                                editingCustomMod = null
+                                showBuilderDialog = true
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
+                                .testTag("dev_add_custom_mod_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Add,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text("Add Custom Mod")
+                        }
+                        customMods.forEach { mod ->
+                            CustomModRowCard(
+                                mod = mod,
+                                onToggle = { next -> onToggleCustomMod(mod.id, next) },
+                                onEdit = {
+                                    editingCustomMod = mod
+                                    showBuilderDialog = true
+                                },
+                                onDelete = {
+                                    onDeleteCustomMod(mod.id)
+                                    Toast.makeText(context, "Deleted ${mod.name}", Toast.LENGTH_SHORT).show()
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+
             item(key = "quick_actions") {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -232,7 +330,7 @@ fun ModLoadersTab(
                     OutlinedButton(
                         onClick = {
                             onDisableAllMods()
-                            Toast.makeText(context, "All 1,000 mods disabled (ultra-lite)", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "All ${ModLoaderCatalog.TOTAL_MOD_COUNT} mods disabled (ultra-lite)", Toast.LENGTH_SHORT).show()
                         },
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
@@ -243,7 +341,7 @@ fun ModLoadersTab(
                     TextButton(
                         onClick = {
                             onResetMods()
-                            Toast.makeText(context, "Mods reset to lite defaults", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "Reset: Fabric Performance only (${ModLoaderCatalog.defaultEnabledCount} on)", Toast.LENGTH_SHORT).show()
                         },
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
@@ -265,7 +363,7 @@ fun ModLoadersTab(
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
-                        placeholder = { Text("Search 1,000 built-in mods…") },
+                        placeholder = { Text("Search 3,000 built-in mods (1K per loader)…") },
                         leadingIcon = {
                             Icon(Icons.Outlined.Search, contentDescription = null)
                         },
@@ -310,6 +408,16 @@ fun ModLoadersTab(
                                 modifier = Modifier
                                     .minimumInteractiveComponentSize()
                                     .testTag("dev_mods_filter_${loader.name.lowercase()}")
+                            )
+                        }
+                        item {
+                            FilterChip(
+                                selected = classicsOnly,
+                                onClick = { classicsOnly = !classicsOnly },
+                                label = { Text("Classics (${ModLoaderCatalog.classicCount})") },
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("dev_mods_filter_classics")
                             )
                         }
                         item {
@@ -365,6 +473,149 @@ fun ModLoadersTab(
                     isModified = isModified,
                     onCheckedChange = { next -> onToggleMod(mod.id, next) }
                 )
+            }
+        }
+    }
+
+    if (showBuilderDialog) {
+        CustomModBuilderDialog(
+            initialMod = editingCustomMod,
+            defaultLoader = selectedLoader,
+            onSave = { saved ->
+                onSaveCustomMod(saved)
+                showBuilderDialog = false
+                editingCustomMod = null
+                Toast.makeText(context, "Saved mod: ${saved.name}", Toast.LENGTH_SHORT).show()
+            },
+            onDismiss = {
+                showBuilderDialog = false
+                editingCustomMod = null
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CustomModRowCard(
+    mod: CustomMod,
+    onToggle: (Boolean) -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val loaderColor = when (mod.loader) {
+        ModLoaderProfile.FABRIC -> MaterialTheme.colorScheme.primary
+        ModLoaderProfile.QUILT -> MaterialTheme.colorScheme.secondary
+        ModLoaderProfile.NEOFORGE -> MaterialTheme.colorScheme.tertiary
+    }
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(
+            width = if (mod.enabled) 1.5.dp else 1.dp,
+            color = if (mod.enabled) loaderColor.copy(alpha = 0.7f) else MaterialTheme.colorScheme.outlineVariant
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("dev_custom_mod_card_${mod.id}")
+    ) {
+        Column(
+            modifier = Modifier.padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = mod.name,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = loaderColor.copy(alpha = 0.16f)
+                        ) {
+                            Text(
+                                text = mod.loader.displayName.uppercase(),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = loaderColor,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                    Text(
+                        text = "${mod.uiElements.size} UI elements · ${mod.estimatedBytes} B",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = mod.enabled,
+                    onCheckedChange = onToggle,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("dev_custom_mod_switch_${mod.id}")
+                )
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                mod.uiElements.take(6).forEach { el ->
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHighest
+                    ) {
+                        Text(
+                            text = el.label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+                if (mod.uiElements.size > 6) {
+                    Text(
+                        text = "+${mod.uiElements.size - 6} more",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
+            ) {
+                TextButton(
+                    onClick = onEdit,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("dev_custom_mod_edit_${mod.id}")
+                ) {
+                    Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Edit")
+                }
+                TextButton(
+                    onClick = onDelete,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("dev_custom_mod_delete_${mod.id}")
+                ) {
+                    Icon(Icons.Outlined.DeleteOutline, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Delete")
+                }
             }
         }
     }
@@ -559,12 +810,32 @@ private fun ModRowItem(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
                     )
+                    if (mod.isClassic) {
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = loaderColor.copy(alpha = 0.16f)
+                        ) {
+                            Text(
+                                text = "CLASSIC",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = loaderColor,
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                            )
+                        }
+                    }
                 }
                 Text(
                     text = mod.summary,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "UI: ${mod.uiElementsLabel}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Row(

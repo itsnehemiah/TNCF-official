@@ -138,13 +138,6 @@ object TncfContent {
             summary = "Mid-week Scripture study and shared prayer encouraging spiritual growth throughout the week."
         ),
         WeeklyGathering(
-            id = "cottage_meeting",
-            title = "Cottage Meeting",
-            dayTime = "Wed 16/12/26 · 7:30 PM",
-            location = "Abey brothers house · 8 Glensford Gardens, NG5 5BG",
-            summary = "Fellowship prayer, worship, and encouragement in the Word at Abey brothers house. Please come and be blessed."
-        ),
-        WeeklyGathering(
             id = "prayer_outreach",
             title = "Youth, Prayer & Street Ministry",
             dayTime = "Regular Weekly Gatherings",

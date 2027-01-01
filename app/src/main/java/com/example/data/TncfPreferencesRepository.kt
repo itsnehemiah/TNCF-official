@@ -99,7 +99,12 @@ data class TncfUserPreferences(
     val themeConfig: AdvancedThemeConfig = AdvancedThemeConfig(),
     val savedCustomPalettes: List<CustomThemePalette> = emptyList(),
     val devModLoader: ModLoaderProfile = ModLoaderProfile.FABRIC,
-    val devModOverrides: Set<String> = emptySet()
+    val devModOverrides: Set<String> = emptySet(),
+    val devCustomMods: List<CustomMod> = emptyList(),
+    val dreamsUiConfig: DreamsUiConfig = DreamsUiConfig(),
+    val sermonNotes: List<SermonNote> = emptyList(),
+    val completedReadingDays: Set<String> = emptySet(),
+    val prayerTimerSessions: Int = 0
 )
 
 class TncfPreferencesRepository(private val context: Context) {
@@ -146,6 +151,11 @@ class TncfPreferencesRepository(private val context: Context) {
         val SAVED_CUSTOM_PALETTES_JSON = stringPreferencesKey("saved_custom_palettes_json")
         val DEV_MOD_LOADER = stringPreferencesKey("dev_mod_loader_v1")
         val DEV_MOD_OVERRIDES = stringSetPreferencesKey("dev_mod_overrides_v1")
+        val DEV_CUSTOM_MODS_JSON = stringPreferencesKey("dev_custom_mods_json_v1")
+        val DREAMS_UI_CONFIG_JSON = stringPreferencesKey("dreams_ui_config_json_v1")
+        val SERMON_NOTES_JSON = stringPreferencesKey("sermon_notes_json_v1")
+        val COMPLETED_READING_DAYS = stringSetPreferencesKey("completed_reading_days_v1")
+        val PRAYER_TIMER_SESSIONS = intPreferencesKey("prayer_timer_sessions_v1")
     }
 
     fun getLastBiblePositionSync(): Pair<String, Int> {
@@ -225,7 +235,12 @@ class TncfPreferencesRepository(private val context: Context) {
             themeConfig = AdvancedThemeConfig.fromJson(prefs[Keys.THEME_CONFIG_JSON].orEmpty()),
             savedCustomPalettes = decodeCustomPaletteList(prefs[Keys.SAVED_CUSTOM_PALETTES_JSON].orEmpty()),
             devModLoader = ModLoaderProfile.fromName(prefs[Keys.DEV_MOD_LOADER]),
-            devModOverrides = prefs[Keys.DEV_MOD_OVERRIDES] ?: emptySet()
+            devModOverrides = prefs[Keys.DEV_MOD_OVERRIDES] ?: emptySet(),
+            devCustomMods = decodeCustomModList(prefs[Keys.DEV_CUSTOM_MODS_JSON].orEmpty()),
+            dreamsUiConfig = DreamsUiConfig.fromJson(prefs[Keys.DREAMS_UI_CONFIG_JSON].orEmpty()),
+            sermonNotes = decodeSermonNotes(prefs[Keys.SERMON_NOTES_JSON].orEmpty()),
+            completedReadingDays = prefs[Keys.COMPLETED_READING_DAYS] ?: emptySet(),
+            prayerTimerSessions = prefs[Keys.PRAYER_TIMER_SESSIONS] ?: 0
         )
     }
 
@@ -480,6 +495,73 @@ class TncfPreferencesRepository(private val context: Context) {
     suspend fun resetAllDevMods() {
         context.tncfDataStore.edit { prefs ->
             prefs.remove(Keys.DEV_MOD_OVERRIDES)
+        }
+    }
+
+    suspend fun saveCustomMod(mod: CustomMod) {
+        context.tncfDataStore.edit { prefs ->
+            val current = decodeCustomModList(prefs[Keys.DEV_CUSTOM_MODS_JSON].orEmpty())
+            val exists = current.any { it.id == mod.id }
+            val updated = if (exists) {
+                current.map { if (it.id == mod.id) mod else it }
+            } else {
+                listOf(mod) + current
+            }.take(50)
+            prefs[Keys.DEV_CUSTOM_MODS_JSON] = encodeCustomModList(updated)
+        }
+    }
+
+    suspend fun toggleCustomMod(modId: String, enabled: Boolean) {
+        context.tncfDataStore.edit { prefs ->
+            val current = decodeCustomModList(prefs[Keys.DEV_CUSTOM_MODS_JSON].orEmpty())
+            val updated = current.map { if (it.id == modId) it.copy(enabled = enabled) else it }
+            prefs[Keys.DEV_CUSTOM_MODS_JSON] = encodeCustomModList(updated)
+        }
+    }
+
+    suspend fun deleteCustomMod(modId: String) {
+        context.tncfDataStore.edit { prefs ->
+            val current = decodeCustomModList(prefs[Keys.DEV_CUSTOM_MODS_JSON].orEmpty())
+            prefs[Keys.DEV_CUSTOM_MODS_JSON] = encodeCustomModList(current.filterNot { it.id == modId })
+        }
+    }
+
+    suspend fun saveDreamsUiConfig(config: DreamsUiConfig) {
+        context.tncfDataStore.edit { prefs ->
+            prefs[Keys.DREAMS_UI_CONFIG_JSON] = config.toJson().toString()
+        }
+    }
+
+    suspend fun saveSermonNote(note: SermonNote) {
+        context.tncfDataStore.edit { prefs ->
+            val current = decodeSermonNotes(prefs[Keys.SERMON_NOTES_JSON].orEmpty())
+            val exists = current.any { it.id == note.id }
+            val updated = if (exists) {
+                current.map { if (it.id == note.id) note else it }
+            } else {
+                listOf(note) + current
+            }.sortedByDescending { it.updatedAtMillis }.take(150)
+            prefs[Keys.SERMON_NOTES_JSON] = encodeSermonNotes(updated)
+        }
+    }
+
+    suspend fun deleteSermonNote(noteId: String) {
+        context.tncfDataStore.edit { prefs ->
+            val current = decodeSermonNotes(prefs[Keys.SERMON_NOTES_JSON].orEmpty())
+            prefs[Keys.SERMON_NOTES_JSON] = encodeSermonNotes(current.filterNot { it.id == noteId })
+        }
+    }
+
+    suspend fun toggleReadingPlanDay(dayId: String) {
+        context.tncfDataStore.edit { prefs ->
+            val current = prefs[Keys.COMPLETED_READING_DAYS] ?: emptySet()
+            prefs[Keys.COMPLETED_READING_DAYS] = if (dayId in current) current - dayId else current + dayId
+        }
+    }
+
+    suspend fun incrementPrayerTimerSessions() {
+        context.tncfDataStore.edit { prefs ->
+            prefs[Keys.PRAYER_TIMER_SESSIONS] = (prefs[Keys.PRAYER_TIMER_SESSIONS] ?: 0) + 1
         }
     }
 

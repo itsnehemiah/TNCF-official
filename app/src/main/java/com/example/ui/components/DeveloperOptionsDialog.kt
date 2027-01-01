@@ -79,6 +79,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.BuildConfig
+import com.example.data.CustomMod
 import com.example.data.DevFeatureFlag
 import com.example.data.DevFlagCategory
 import com.example.data.DeveloperFeatureCatalog
@@ -115,6 +116,10 @@ fun DeveloperOptionsDialog(
     onEnableFabricLitePack: () -> Unit = {},
     onDisableAllMods: () -> Unit = {},
     onResetMods: () -> Unit = {},
+    onSaveCustomMod: (CustomMod) -> Unit = {},
+    onToggleCustomMod: (modId: String, enabled: Boolean) -> Unit = { _, _ -> },
+    onDeleteCustomMod: (modId: String) -> Unit = {},
+    onSaveDreamsUiConfig: (com.example.data.DreamsUiConfig) -> Unit = {},
     onSaveStartupId: (String) -> Unit = {},
     onSetShowStartupIdOnSplash: (Boolean) -> Unit = {},
     onSetStartupIntroStyle: (com.example.data.StartupIntroStyle) -> Unit = {},
@@ -176,10 +181,10 @@ fun DeveloperOptionsDialog(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             border = BorderStroke(1.5.dp, LuminousGold.copy(alpha = 0.75f)),
             modifier = Modifier
-                .padding(horizontal = 14.dp, vertical = 18.dp)
+                .padding(horizontal = 8.dp, vertical = 10.dp)
                 .fillMaxWidth()
-                .fillMaxHeight(0.9f)
-                .widthIn(max = 520.dp)
+                .fillMaxHeight(0.96f)
+                .widthIn(max = 600.dp)
                 .testTag("developer_options_dialog")
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
@@ -258,7 +263,7 @@ fun DeveloperOptionsDialog(
                             val label = when (tab) {
                                 DevDialogTab.CUSTOMIZE -> "Customize"
                                 DevDialogTab.FLAGS -> "Flags (${allFlags.size})"
-                                DevDialogTab.MODS -> "Mods (1K)"
+                                DevDialogTab.MODS -> "Mods (3K)"
                             }
                             SegmentedButton(
                                 selected = activeTab == tab,
@@ -296,11 +301,18 @@ fun DeveloperOptionsDialog(
                     ModLoadersTab(
                         selectedLoader = prefs.devModLoader,
                         modOverrides = prefs.devModOverrides,
+                        customMods = prefs.devCustomMods,
                         onSelectLoader = onSelectModLoader,
                         onToggleMod = onToggleMod,
                         onEnableFabricLitePack = onEnableFabricLitePack,
                         onDisableAllMods = onDisableAllMods,
                         onResetMods = onResetMods,
+                        onSaveCustomMod = onSaveCustomMod,
+                        onToggleCustomMod = onToggleCustomMod,
+                        onDeleteCustomMod = onDeleteCustomMod,
+                        dreamsUiConfig = prefs.dreamsUiConfig,
+                        fallbackPlayerName = prefs.username,
+                        onSaveDreamsUiConfig = onSaveDreamsUiConfig,
                         modifier = Modifier.weight(1f)
                     )
                 } else if (activeTab == DevDialogTab.CUSTOMIZE) {
