@@ -83,7 +83,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -790,15 +789,6 @@ private fun BibleChapterReaderPane(
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text("Open Online")
                                     }
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    OutlinedButton(
-                                        onClick = { onSelectChapter(currentChapter) },
-                                        modifier = Modifier
-                                            .minimumInteractiveComponentSize()
-                                            .testTag("bible_retry_chapter_button")
-                                    ) {
-                                        Text("Retry")
-                                    }
                                 }
                             }
                         }
@@ -806,22 +796,10 @@ private fun BibleChapterReaderPane(
                 }
 
                 is BibleChapterContentState.Ready -> {
-                    val isMalayalam = translation == BibleTranslation.MAL1910
-                    val verseFontSize = when {
-                        isMalayalam && largeReadingText -> 18.sp
-                        isMalayalam -> 15.5.sp
-                        largeReadingText -> 18.5.sp
-                        else -> 16.sp
-                    }
-                    val verseLineHeight = when {
-                        isMalayalam && largeReadingText -> 32.sp
-                        isMalayalam -> 28.sp
-                        largeReadingText -> 29.sp
-                        else -> 25.5.sp
-                    }
-                    val headingFontFamily = if (isMalayalam) FontFamily.Default else PlayfairDisplayFamily
+                    val verseFontSize = if (largeReadingText) 18.5.sp else 16.sp
+                    val verseLineHeight = if (largeReadingText) 29.sp else 25.5.sp
                     val versesListState = rememberLazyListState()
-                    LaunchedEffect(currentBook.id, currentChapter, translation) {
+                    LaunchedEffect(currentBook.id, currentChapter) {
                         versesListState.scrollToItem(0)
                     }
 
@@ -840,14 +818,13 @@ private fun BibleChapterReaderPane(
                             horizontal = if (isTablet) 28.dp else 18.dp,
                             vertical = 18.dp
                         ),
-                        verticalArrangement = Arrangement.spacedBy(if (isMalayalam) 12.dp else 10.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         item {
                             Text(
                                 text = "$currentBookTitle · Chapter $currentChapter",
                                 style = MaterialTheme.typography.headlineLarge.copy(
-                                    fontFamily = headingFontFamily,
-                                    lineHeight = if (isMalayalam) 40.sp else 36.sp
+                                    fontFamily = PlayfairDisplayFamily
                                 ),
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -882,7 +859,7 @@ private fun BibleChapterReaderPane(
                                     Text(
                                         text = item.title,
                                         style = MaterialTheme.typography.titleMedium.copy(
-                                            fontFamily = headingFontFamily,
+                                            fontFamily = PlayfairDisplayFamily,
                                             fontWeight = FontWeight.Bold
                                         ),
                                         color = MaterialTheme.colorScheme.secondary,

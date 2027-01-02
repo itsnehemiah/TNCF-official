@@ -8,9 +8,7 @@ import com.example.data.BibleBook
 import com.example.data.BibleChapterItem
 import com.example.data.BibleChapterResult
 import com.example.data.BibleTranslation
-import com.example.data.CustomMod
 import com.example.data.CustomThemePalette
-import com.example.data.ModLoaderProfile
 import com.example.data.NivBibleCatalog
 import com.example.data.NivBibleRepository
 import com.example.data.PhotoStorageMode
@@ -118,9 +116,7 @@ data class SongsUiState(
 
 data class TncfUiState(
     val isLoadingSplash: Boolean = true,
-    val activeSplashStyle: StartupIntroStyle = StartupIntroStyle.CLASSIC_RED,
     val needsUsernameSetup: Boolean = false,
-    val showWebsiteShutdownNotice: Boolean = false,
     val splashProgress: Float = 0f,
     val activeScriptureIndex: Int = 0,
     val videosState: VideosUiState = VideosUiState.Loading,
@@ -152,9 +148,7 @@ class TncfViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private val _isLoadingSplash = MutableStateFlow(true)
-    private val _activeSplashStyle = MutableStateFlow(preferencesRepository.getStartupIntroStyleSync())
     private val _needsUsernameSetup = MutableStateFlow(!preferencesRepository.hasCompletedAndroidSetupSync())
-    private val _showWebsiteShutdownNotice = MutableStateFlow(!preferencesRepository.hasSeenWebsiteShutdownNoticeSync())
     private val _splashProgress = MutableStateFlow(0f)
     private val _activeScriptureIndex = MutableStateFlow(0)
 
@@ -337,18 +331,14 @@ class TncfViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private val splashAndScriptureFlow = combine(
-        combine(_isLoadingSplash, _activeSplashStyle, _needsUsernameSetup) { isLoading, activeStyle, needsUsername ->
-            Triple(isLoading, activeStyle, needsUsername)
-        },
-        combine(_showWebsiteShutdownNotice, _splashProgress, _activeScriptureIndex) { showWebsiteNotice, progress, scriptureIdx ->
-            Triple(showWebsiteNotice, progress, scriptureIdx)
-        }
-    ) { (isLoading, activeStyle, needsUsername), (showWebsiteNotice, progress, scriptureIdx) ->
+        _isLoadingSplash,
+        _needsUsernameSetup,
+        _splashProgress,
+        _activeScriptureIndex
+    ) { isLoading, needsUsername, progress, scriptureIdx ->
         StartupSnapshot(
             isLoadingSplash = isLoading,
-            activeSplashStyle = activeStyle,
             needsUsernameSetup = needsUsername,
-            showWebsiteShutdownNotice = showWebsiteNotice,
             splashProgress = progress,
             activeScriptureIndex = scriptureIdx
         )
@@ -379,9 +369,7 @@ class TncfViewModel(application: Application) : AndroidViewModel(application) {
     ) { startup, videoSnapshot, bibleState, songsState, prefs ->
         TncfUiState(
             isLoadingSplash = startup.isLoadingSplash,
-            activeSplashStyle = startup.activeSplashStyle,
             needsUsernameSetup = startup.needsUsernameSetup,
-            showWebsiteShutdownNotice = startup.showWebsiteShutdownNotice,
             splashProgress = startup.splashProgress,
             activeScriptureIndex = startup.activeScriptureIndex,
             videosState = videoSnapshot.videosState,
@@ -398,13 +386,10 @@ class TncfViewModel(application: Application) : AndroidViewModel(application) {
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = TncfUiState(
-            activeSplashStyle = preferencesRepository.getStartupIntroStyleSync(),
             needsUsernameSetup = !preferencesRepository.hasCompletedAndroidSetupSync(),
-            showWebsiteShutdownNotice = !preferencesRepository.hasSeenWebsiteShutdownNoticeSync(),
             preferences = TncfUserPreferences(
                 username = preferencesRepository.getSavedUsernameSync(),
-                hasSeenUsernamePrompt = preferencesRepository.hasCompletedUsernamePromptSync(),
-                devStartupIntroStyle = preferencesRepository.getStartupIntroStyleSync()
+                hasSeenUsernamePrompt = preferencesRepository.hasCompletedUsernamePromptSync()
             ),
             sessionStartupId = sessionStartupId
         )
@@ -449,13 +434,6 @@ class TncfViewModel(application: Application) : AndroidViewModel(application) {
         _needsUsernameSetup.value = true
     }
 
-    fun dismissWebsiteShutdownNotice() {
-        _showWebsiteShutdownNotice.value = false
-        viewModelScope.launch {
-            preferencesRepository.markWebsiteShutdownNoticeSeen()
-        }
-    }
-
     fun updateUsername(name: String) {
         viewModelScope.launch {
             preferencesRepository.setUsername(name)
@@ -464,10 +442,11 @@ class TncfViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun runSplashSequence(overrideStyle: StartupIntroStyle? = null) {
         viewModelScope.launch {
-            val style = overrideStyle ?: preferencesRepository.getStartupIntroStyleSync()
-            _activeSplashStyle.value = style
-            _splashProgress.value = 0f
             _isLoadingSplash.value = true
+            _splashProgress.value = 0f
+            val style = overrideStyle ?: runCatching {
+                preferencesRepository.preferencesFlow.first().devStartupIntroStyle
+            }.getOrDefault(StartupIntroStyle.CLASSIC_RED)
             if (style == StartupIntroStyle.CUSTOM_VIDEO) {
                 // StartupVideoSplashScreen owns completion timing (with its own safety timeout)
                 return@launch
@@ -1067,84 +1046,6 @@ class TncfViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun setDevModLoader(loader: ModLoaderProfile) {
-        viewModelScope.launch {
-            preferencesRepository.setDevModLoader(loader)
-        }
-    }
-
-    fun setDevModEnabled(modId: String, enabled: Boolean) {
-        viewModelScope.launch {
-            preferencesRepository.setDevModEnabled(modId, enabled)
-        }
-    }
-
-    fun enableFabricLiteModPack() {
-        viewModelScope.launch {
-            preferencesRepository.enableFabricLiteModPack()
-        }
-    }
-
-    fun disableAllDevMods() {
-        viewModelScope.launch {
-            preferencesRepository.disableAllDevMods()
-        }
-    }
-
-    fun resetAllDevMods() {
-        viewModelScope.launch {
-            preferencesRepository.resetAllDevMods()
-        }
-    }
-
-    fun saveCustomMod(mod: CustomMod) {
-        viewModelScope.launch {
-            preferencesRepository.saveCustomMod(mod)
-        }
-    }
-
-    fun toggleCustomMod(modId: String, enabled: Boolean) {
-        viewModelScope.launch {
-            preferencesRepository.toggleCustomMod(modId, enabled)
-        }
-    }
-
-    fun deleteCustomMod(modId: String) {
-        viewModelScope.launch {
-            preferencesRepository.deleteCustomMod(modId)
-        }
-    }
-
-    fun saveDreamsUiConfig(config: com.example.data.DreamsUiConfig) {
-        viewModelScope.launch {
-            preferencesRepository.saveDreamsUiConfig(config)
-        }
-    }
-
-    fun saveSermonNote(note: com.example.data.SermonNote) {
-        viewModelScope.launch {
-            preferencesRepository.saveSermonNote(note)
-        }
-    }
-
-    fun deleteSermonNote(noteId: String) {
-        viewModelScope.launch {
-            preferencesRepository.deleteSermonNote(noteId)
-        }
-    }
-
-    fun toggleReadingPlanDay(dayId: String) {
-        viewModelScope.launch {
-            preferencesRepository.toggleReadingPlanDay(dayId)
-        }
-    }
-
-    fun incrementPrayerTimerSessions() {
-        viewModelScope.launch {
-            preferencesRepository.incrementPrayerTimerSessions()
-        }
-    }
-
     fun addPrayerRequest(authorName: String, message: String) {
         viewModelScope.launch {
             preferencesRepository.addPrayerRequest(authorName, message)
@@ -1190,9 +1091,7 @@ class TncfViewModel(application: Application) : AndroidViewModel(application) {
 
     private data class StartupSnapshot(
         val isLoadingSplash: Boolean,
-        val activeSplashStyle: StartupIntroStyle,
         val needsUsernameSetup: Boolean,
-        val showWebsiteShutdownNotice: Boolean,
         val splashProgress: Float,
         val activeScriptureIndex: Int
     )

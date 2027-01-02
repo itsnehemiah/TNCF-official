@@ -18,14 +18,8 @@ import androidx.compose.ui.unit.dp
 import com.example.data.AdvancedThemeConfig
 import com.example.data.ContrastMode
 import com.example.data.CornerStyle
-import com.example.data.CustomModUiEffect
 import com.example.data.CustomThemePalette
-import com.example.data.DreamsUiConfig
-import com.example.data.LocalCustomModUiEffect
-import com.example.data.LocalDreamsUiConfig
-import com.example.data.LocalModLoaderProfile
 import com.example.data.LocalThemeConfig
-import com.example.data.ModLoaderProfile
 import com.example.data.SurfaceStyle
 
 private fun readableOnColor(background: Color): Color =
@@ -270,177 +264,28 @@ private fun animateSchemeColors(target: ColorScheme, animate: Boolean): ColorSch
     )
 }
 
-private fun applyModLoaderTuning(
-    scheme: ColorScheme,
-    loader: ModLoaderProfile,
-    darkTheme: Boolean
-): ColorScheme = when (loader) {
-    // Fabric: Lite + High UI Clarity — crisp readable borders and clean contrast, zero bloat
-    ModLoaderProfile.FABRIC -> scheme.copy(
-        outline = scheme.outline.copy(alpha = (scheme.outline.alpha + 0.10f).coerceAtMost(0.92f)),
-        outlineVariant = scheme.outlineVariant.copy(alpha = (scheme.outlineVariant.alpha + 0.08f).coerceAtMost(0.85f))
-    )
-    // Quilt: Medium — balanced tonal surface layering
-    ModLoaderProfile.QUILT -> scheme
-    // NeoForge: High — expressive rich border accent & crisp container distinction (still pure vector)
-    ModLoaderProfile.NEOFORGE -> scheme.copy(
-        outline = blendColor(scheme.outline, scheme.secondary, if (darkTheme) 0.34f else 0.24f),
-        outlineVariant = blendColor(scheme.outlineVariant, scheme.primary, if (darkTheme) 0.22f else 0.16f)
-    )
-}
-
-private fun applyCustomModUiTuning(
-    scheme: ColorScheme,
-    effect: CustomModUiEffect,
-    darkTheme: Boolean
-): ColorScheme {
-    if (!effect.hasActiveOverride) return scheme
-    var updated = scheme
-    if (effect.highContrast) {
-        updated = updated.copy(
-            outline = updated.outline.copy(alpha = 0.88f),
-            outlineVariant = updated.outlineVariant.copy(alpha = 0.65f),
-            onSurface = if (darkTheme) Color.White else Color(0xFF070C14)
-        )
-    }
-    effect.accentHex?.let { hex ->
-        val tint = Color(hex)
-        if (effect.applyToHeader || effect.applyToFab) {
-            updated = updated.copy(primary = tint, onPrimary = readableOnColor(tint))
-        }
-        if (effect.applyToBadges) {
-            updated = updated.copy(secondary = tint, onSecondary = readableOnColor(tint))
-        }
-        if (effect.applyToCards) {
-            updated = updated.copy(
-                outline = blendColor(updated.outline, tint, 0.42f),
-                outlineVariant = blendColor(updated.outlineVariant, tint, 0.24f)
-            )
-        }
-    }
-    return updated
-}
-
-private fun buildDreamsUiColorScheme(
-    dreamsUiConfig: DreamsUiConfig,
-    darkTheme: Boolean,
-    config: AdvancedThemeConfig
-): ColorScheme {
-    val style = dreamsUiConfig.accentStyle
-    val alpha = config.effectiveSurfaceAlpha(isDark = darkTheme)
-    return if (darkTheme) {
-        val accent = Color(style.primaryDarkHex)
-        val bg = if (config.amoledTrueBlack) Color(0xFF000000) else Color(style.darkBackgroundHex)
-        val surface = Color(style.darkSurfaceHex)
-        val variant = Color(style.darkSurfaceVariantHex)
-        darkColorScheme(
-            primary = accent,
-            onPrimary = readableOnColor(accent),
-            primaryContainer = blendColor(surface, accent, 0.20f),
-            onPrimaryContainer = Color.White,
-            secondary = accent,
-            onSecondary = readableOnColor(accent),
-            secondaryContainer = blendColor(surface, accent, 0.26f),
-            onSecondaryContainer = Color.White,
-            tertiary = accent,
-            onTertiary = readableOnColor(accent),
-            background = bg,
-            onBackground = Color.White,
-            surface = surface.copy(alpha = alpha),
-            onSurface = Color.White,
-            surfaceVariant = variant.copy(alpha = (alpha + 0.04f).coerceAtMost(1f)),
-            onSurfaceVariant = Color(0xFFC8D6D1),
-            surfaceContainerLow = bg.copy(alpha = (alpha - 0.04f).coerceIn(0.45f, 1f)),
-            surfaceContainer = surface.copy(alpha = alpha),
-            surfaceContainerHigh = variant.copy(alpha = (alpha + 0.06f).coerceAtMost(1f)),
-            outline = accent.copy(alpha = 0.62f),
-            outlineVariant = blendColor(variant, accent, 0.24f)
-        )
-    } else {
-        val accent = Color(style.primaryLightHex)
-        val bg = Color(style.lightBackgroundHex)
-        val variant = Color(style.lightSurfaceVariantHex)
-        lightColorScheme(
-            primary = accent,
-            onPrimary = readableOnColor(accent),
-            primaryContainer = blendColor(PureWhite, accent, 0.16f),
-            onPrimaryContainer = Color(0xFF081410),
-            secondary = accent,
-            onSecondary = readableOnColor(accent),
-            secondaryContainer = variant,
-            onSecondaryContainer = Color(0xFF081410),
-            tertiary = accent,
-            onTertiary = readableOnColor(accent),
-            background = bg,
-            onBackground = Color(0xFF081410),
-            surface = PureWhite.copy(alpha = alpha),
-            onSurface = Color(0xFF081410),
-            surfaceVariant = variant.copy(alpha = (alpha + 0.04f).coerceAtMost(1f)),
-            onSurfaceVariant = Color(0xFF284239),
-            surfaceContainerLowest = PureWhite,
-            surfaceContainerLow = bg,
-            surfaceContainer = PureWhite.copy(alpha = alpha),
-            surfaceContainerHigh = variant,
-            outline = accent.copy(alpha = 0.55f),
-            outlineVariant = blendColor(variant, accent, 0.22f)
-        )
-    }
-}
-
 @Composable
 fun TncfTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     largeReadingText: Boolean = false,
     customPalette: CustomThemePalette? = null,
     themeConfig: AdvancedThemeConfig = AdvancedThemeConfig(),
-    modLoaderProfile: ModLoaderProfile = ModLoaderProfile.FABRIC,
-    customModEffect: CustomModUiEffect = CustomModUiEffect(),
-    dreamsUiConfig: DreamsUiConfig = DreamsUiConfig(),
     content: @Composable () -> Unit
 ) {
-    val baseScheme = when {
-        dreamsUiConfig.enabled -> buildDreamsUiColorScheme(dreamsUiConfig, darkTheme, themeConfig)
+    val rawScheme = when {
         customPalette != null -> buildCustomColorScheme(customPalette, darkTheme, themeConfig)
         darkTheme -> buildTncfDarkScheme(themeConfig)
         else -> buildTncfLightScheme(themeConfig)
     }
-    val loaderScheme = applyModLoaderTuning(baseScheme, modLoaderProfile, darkTheme)
-    val rawScheme = applyCustomModUiTuning(loaderScheme, customModEffect, darkTheme)
-    val shouldAnimate = themeConfig.motionEnabled &&
-        modLoaderProfile != ModLoaderProfile.FABRIC &&
-        !customModEffect.disableMotion
-    val colorScheme = animateSchemeColors(rawScheme, animate = shouldAnimate)
-    val effectiveScale = (themeConfig.fontScale * (customModEffect.textScaleMultiplier ?: 1f)).coerceIn(0.85f, 1.35f)
+    val colorScheme = animateSchemeColors(rawScheme, animate = themeConfig.motionEnabled)
     val typography = buildTncfTypography(
         largeReadingText = largeReadingText,
         typographyStyle = themeConfig.typographyStyle,
-        customFontScale = effectiveScale
+        customFontScale = themeConfig.fontScale
     )
-    val baseShapes = if (dreamsUiConfig.enabled) {
-        Shapes(
-            small = RoundedCornerShape(10.dp),
-            medium = RoundedCornerShape(14.dp),
-            large = RoundedCornerShape(18.dp),
-            extraLarge = RoundedCornerShape(22.dp)
-        )
-    } else {
-        buildTncfShapes(themeConfig.cornerStyle)
-    }
-    val shapes = customModEffect.cornerPreset?.let { preset ->
-        Shapes(
-            small = RoundedCornerShape((preset.mediumDp - 4).coerceAtLeast(4).dp),
-            medium = RoundedCornerShape(preset.mediumDp.dp),
-            large = RoundedCornerShape(preset.largeDp.dp),
-            extraLarge = RoundedCornerShape((preset.largeDp + 4).dp)
-        )
-    } ?: baseShapes
+    val shapes = buildTncfShapes(themeConfig.cornerStyle)
 
-    CompositionLocalProvider(
-        LocalThemeConfig provides themeConfig,
-        LocalModLoaderProfile provides modLoaderProfile,
-        LocalCustomModUiEffect provides customModEffect,
-        LocalDreamsUiConfig provides dreamsUiConfig
-    ) {
+    CompositionLocalProvider(LocalThemeConfig provides themeConfig) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = typography,

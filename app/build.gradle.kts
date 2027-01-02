@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.tncf.nottmh"
     minSdk = 24
     targetSdk = 36
-    versionCode = 13
-    versionName = "13.15"
+    versionCode = 12
+    versionName = "12.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -62,9 +62,6 @@ android {
   buildFeatures {
     compose = true
     buildConfig = true
-  }
-  androidResources {
-    noCompress += listOf("gz")
   }
   testOptions { unitTests { isIncludeAndroidResources = true } }
   dependenciesInfo {
